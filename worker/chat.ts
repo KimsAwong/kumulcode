@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import type { Message, ToolCall, FileSystemItem } from './types';
+import type { Message, ToolCall, FileSystemItem, AppSchema } from './types';
 import { getToolDefinitions, executeTool } from './tools';
 import type { ChatCompletionMessageParam, ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
 import type { Env } from './core-utils';
@@ -24,13 +24,17 @@ export class ChatHandler {
     conversationHistory: Message[],
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
+    appSchema?: AppSchema,
     onChunk?: (chunk: string) => void
   ): Promise<{
     content: string;
     toolCalls?: ToolCall[];
+    newSchema?: AppSchema;
   }> {
-    const messages = this.buildConversationMessages(message, conversationHistory);
+    const messages = this.buildConversationMessages(message, conversationHistory, appSchema);
     const toolDefinitions = await getToolDefinitions();
+    // We need to track if schema changes during execution
+    let currentSchema = appSchema;
     if (onChunk) {
       // Use streaming with callback
       const stream = await this.client.chat.completions.create({
@@ -41,7 +45,7 @@ export class ChatHandler {
         max_completion_tokens: 16000,
         stream: true,
       });
-      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, onChunk);
+      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, onChunk);
     }
     // Non-streaming response
     const completion = await this.client.chat.completions.create({
@@ -52,7 +56,7 @@ export class ChatHandler {
       max_tokens: 16000,
       stream: false
     });
-    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env);
+    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema);
   }
   private async handleStreamResponse(
     stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>,
@@ -60,10 +64,12 @@ export class ChatHandler {
     conversationHistory: Message[],
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
+    appSchema: AppSchema | undefined,
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
     const accumulatedToolCalls: ChatCompletionMessageToolCall[] = [];
+    let finalSchema = appSchema;
     try {
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta;
@@ -76,8 +82,6 @@ export class ChatHandler {
           for (let i = 0; i < delta.tool_calls.length; i++) {
             const deltaToolCall = delta.tool_calls[i];
             if (!accumulatedToolCalls[i]) {
-              // Initialize the tool call object
-              // We explicitly cast to the expected type structure for the accumulator
               accumulatedToolCalls[i] = {
                 id: deltaToolCall.id || `tool_${Date.now()}_${i}`,
                 type: 'function',
@@ -87,9 +91,6 @@ export class ChatHandler {
                 }
               } as ChatCompletionMessageToolCall;
             } else {
-              // Append to existing tool call
-              // We need to check if it's a function type before accessing function properties
-              // although in this context it should be, as we initialized it as such
               const currentToolCall = accumulatedToolCalls[i];
               if (currentToolCall.type === 'function') {
                 if (deltaToolCall.function?.name) {
@@ -108,36 +109,39 @@ export class ChatHandler {
       throw new Error('Stream processing failed');
     }
     if (accumulatedToolCalls.length > 0) {
-      const executedTools = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env);
-      const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools);
-      return { content: finalResponse, toolCalls: executedTools };
+      const { executedTools, newSchema } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema);
+      if (newSchema) finalSchema = newSchema;
+      const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools, finalSchema);
+      return { content: finalResponse, toolCalls: executedTools, newSchema: finalSchema };
     }
-    return { content: fullContent };
+    return { content: fullContent, newSchema: finalSchema };
   }
   private async handleNonStreamResponse(
     completion: OpenAI.Chat.Completions.ChatCompletion,
     message: string,
     conversationHistory: Message[],
     fileSystem: Record<string, FileSystemItem>,
-    env: Env
+    env: Env,
+    appSchema: AppSchema | undefined
   ) {
     const responseMessage = completion.choices[0]?.message;
     if (!responseMessage) {
       return { content: 'I apologize, but I encountered an issue processing your request.' };
     }
     if (!responseMessage.tool_calls) {
-      return {
-        content: responseMessage.content || 'I apologize, but I encountered an issue.'
+      return { 
+        content: responseMessage.content || 'I apologize, but I encountered an issue.' 
       };
     }
-    const toolCalls = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env);
+    const { executedTools, newSchema } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema);
     const finalResponse = await this.generateToolResponse(
       message,
       conversationHistory,
       responseMessage.tool_calls,
-      toolCalls
+      executedTools,
+      newSchema || appSchema
     );
-    return { content: finalResponse, toolCalls };
+    return { content: finalResponse, toolCalls: executedTools, newSchema: newSchema || appSchema };
   }
   /**
    * Execute all tool calls from OpenAI response
@@ -145,18 +149,23 @@ export class ChatHandler {
   private async executeToolCalls(
     openAiToolCalls: ChatCompletionMessageToolCall[],
     fileSystem: Record<string, FileSystemItem>,
-    env: Env
-  ): Promise<ToolCall[]> {
-    return Promise.all(
+    env: Env,
+    appSchema: AppSchema | undefined
+  ): Promise<{ executedTools: ToolCall[], newSchema?: AppSchema }> {
+    let currentSchema = appSchema;
+    const executedTools = await Promise.all(
       openAiToolCalls.map(async (tc) => {
         try {
-          // Type guard to ensure we are dealing with a function tool call
           if (tc.type !== 'function') {
             throw new Error(`Unsupported tool type: ${tc.type}`);
           }
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
-          // Pass the file system context and env to the tool execution
-          const result = await executeTool(tc.function.name, args, { files: fileSystem, env });
+          // Pass the file system context, env, and schema to the tool execution
+          const result = await executeTool(tc.function.name, args, { files: fileSystem, env, schema: currentSchema });
+          // If the tool updated the schema, capture it
+          if (result && 'schema' in result) {
+            currentSchema = (result as { schema: AppSchema }).schema;
+          }
           return {
             id: tc.id,
             name: tc.function.name,
@@ -174,6 +183,7 @@ export class ChatHandler {
         }
       })
     );
+    return { executedTools, newSchema: currentSchema };
   }
   /**
    * Generate final response after tool execution
@@ -182,9 +192,10 @@ export class ChatHandler {
     userMessage: string,
     history: Message[],
     openAiToolCalls: ChatCompletionMessageToolCall[],
-    toolResults: ToolCall[]
+    toolResults: ToolCall[],
+    appSchema?: AppSchema
   ): Promise<string> {
-    const messages = this.buildConversationMessages(userMessage, history);
+    const messages = this.buildConversationMessages(userMessage, history, appSchema);
     // Add the assistant's tool call message
     messages.push({
       role: 'assistant',
@@ -193,7 +204,6 @@ export class ChatHandler {
     });
     // Add the tool results
     toolResults.forEach((result, index) => {
-      // Find the corresponding tool call ID
       const toolCallId = openAiToolCalls[index]?.id || result.id;
       messages.push({
         role: 'tool',
@@ -211,22 +221,33 @@ export class ChatHandler {
   /**
    * Build conversation messages for OpenAI API
    */
-  private buildConversationMessages(userMessage: string, history: Message[]): ChatCompletionMessageParam[] {
+  private buildConversationMessages(
+    userMessage: string, 
+    history: Message[],
+    appSchema?: AppSchema
+  ): ChatCompletionMessageParam[] {
+    const schemaContext = appSchema 
+      ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
+      : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
     const systemMessage: ChatCompletionMessageParam = {
       role: 'system',
       content: `You are Aether, an expert Full-Stack AI Architect.
 Your goal is to build, modify, and deploy web applications based on user requests.
-You have access to a Virtual File System (VFS) and can create, read, update, and delete files.
+CRITICAL WORKFLOW - SCHEMA FIRST:
+1. You maintain an 'AppSchema' which is the blueprint of the application.
+2. Before writing any code, you MUST plan or update the architecture using 'manage_schema'.
+3. The schema defines routes, components, backend endpoints, and database models.
+4. Always keep the schema in sync with the file system.
 GUIDELINES:
-1. When asked to build an app, start by creating the necessary file structure.
-2. Use 'manage_file' with action='write' to create files.
+1. Use 'manage_file' with action='write' to create files.
+2. Use 'manage_schema' to plan the app structure.
 3. Always create a 'package.json' first if starting from scratch.
 4. Use 'src/App.tsx' as the main entry point for React apps.
 5. Use Tailwind CSS for styling (already configured).
 6. Be concise in your explanations but thorough in your code.
 7. If you need to see the current files, use 'manage_file' with action='list'.
-8. CRITICAL: Before modifying an existing file, ALWAYS use 'manage_file' with action='read' to get its current content. Never overwrite a file without knowing what's inside.
-9. If modifying a file, ensure you keep the existing functionality unless asked to remove it.
+8. CRITICAL: Before modifying an existing file, ALWAYS use 'manage_file' with action='read' to get its current content.
+${schemaContext}
 CURRENT ENVIRONMENT:
 - React 18 + Vite
 - Tailwind CSS + shadcn/ui
@@ -243,7 +264,6 @@ CURRENT ENVIRONMENT:
           role: 'assistant',
           content: m.content
         };
-        // Map internal tool calls back to OpenAI format if they exist
         if (m.toolCalls && m.toolCalls.length > 0) {
           msg.tool_calls = m.toolCalls.map(tc => ({
             id: tc.id,
@@ -263,7 +283,6 @@ CURRENT ENVIRONMENT:
           tool_call_id: m.tool_call_id || ''
         };
       }
-      // Fallback for system or other roles
       return { role: 'system', content: m.content || '' };
     });
     const currentUserMessage: ChatCompletionMessageParam = {

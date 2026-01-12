@@ -1,6 +1,6 @@
 import { Agent } from 'agents';
 import type { Env } from './core-utils';
-import type { ChatState, FileSystemItem } from './types';
+import type { ChatState, FileSystemItem, AppSchema } from './types';
 import { ChatHandler } from './chat';
 import { API_RESPONSES } from './config';
 import { createMessage, createStreamResponse, createEncoder } from './utils';
@@ -17,6 +17,14 @@ export class ChatAgent extends Agent<Env, ChatState> {
     model: 'google-ai-studio/gemini-2.5-flash',
     files: {
       'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true }
+    },
+    appSchema: {
+      metadata: { name: 'Untitled App', description: 'A new application', version: '0.1.0' },
+      navigation: { routes: [] },
+      components: [],
+      backend: { endpoints: [] },
+      database: { models: [] },
+      features: []
     }
   };
   /**
@@ -36,6 +44,13 @@ export class ChatAgent extends Agent<Env, ChatState> {
           'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
           ...this.state.files
         }
+      });
+    }
+    // Ensure schema exists
+    if (!this.state.appSchema) {
+      this.setState({
+        ...this.state,
+        appSchema: this.initialState.appSchema
       });
     }
     console.log(`ChatAgent ${this.name} initialized with session ${this.state.sessionId}`);
@@ -102,9 +117,11 @@ export class ChatAgent extends Agent<Env, ChatState> {
       if (!this.chatHandler) {
         throw new Error('Chat handler not initialized');
       }
-      // Create a working copy of files for the tool execution to mutate
-      // We will persist this back to state after processing
+      // Create working copies
       const workingFiles = JSON.parse(JSON.stringify(this.state.files));
+      // We pass the schema by value (copy) implicitly if we don't mutate it in place, 
+      // but tools might return a new schema object.
+      const currentSchema = this.state.appSchema;
       if (stream) {
         const { readable, writable } = new TransformStream();
         const writer = writable.getWriter();
@@ -116,7 +133,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
               message,
               this.state.messages,
               workingFiles,
-              this.env, // Pass this.env
+              this.env,
+              currentSchema,
               (chunk: string) => {
                 try {
                   this.setState({
@@ -130,13 +148,14 @@ export class ChatAgent extends Agent<Env, ChatState> {
               }
             );
             const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
-            // Update state with final response AND the mutated files
+            // Update state with final response AND the mutated files/schema
             this.setState({
               ...this.state,
               messages: [...this.state.messages, assistantMessage],
               isProcessing: false,
               streamingMessage: '',
-              files: workingFiles // Persist the changes made by tools
+              files: workingFiles, // Persist file changes
+              appSchema: response.newSchema || this.state.appSchema // Persist schema changes
             });
           } catch (error) {
             console.error('Streaming error:', error);
@@ -168,14 +187,16 @@ export class ChatAgent extends Agent<Env, ChatState> {
         message,
         this.state.messages,
         workingFiles,
-        this.env // Pass this.env
+        this.env,
+        currentSchema
       );
       const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
       this.setState({
         ...this.state,
         messages: [...this.state.messages, assistantMessage],
         isProcessing: false,
-        files: workingFiles // Persist the changes made by tools
+        files: workingFiles,
+        appSchema: response.newSchema || this.state.appSchema
       });
       return Response.json({
         success: true,
@@ -217,8 +238,6 @@ export class ChatAgent extends Agent<Env, ChatState> {
         error: 'Files data is required'
       }, { status: 400 });
     }
-    // Merge incoming files with existing state
-    // We replace the entire file tree with the client's version as the client is the source of truth during editing
     this.setState({
       ...this.state,
       files: files

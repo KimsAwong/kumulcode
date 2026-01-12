@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
+import type { AppSchema } from '../../worker/types';
 export type FileType = 'file' | 'folder';
 export interface FileSystemItem {
   id: string;
@@ -11,8 +12,10 @@ export interface FileSystemItem {
 }
 interface VirtualFSStore {
   files: Record<string, FileSystemItem>;
+  appSchema?: AppSchema;
   selectedFileId: string | null;
   setFiles: (files: Record<string, FileSystemItem>) => void;
+  setSchema: (schema: AppSchema | undefined) => void;
   createFile: (name: string, parentId: string | null, content?: string) => string;
   createFolder: (name: string, parentId: string | null) => string;
   selectFile: (id: string | null) => void;
@@ -26,8 +29,10 @@ const initialFiles: Record<string, FileSystemItem> = {
 };
 export const useVirtualFS = create<VirtualFSStore>((set) => ({
   files: initialFiles,
+  appSchema: undefined,
   selectedFileId: null,
   setFiles: (files) => set({ files }),
+  setSchema: (schema) => set({ appSchema: schema }),
   createFile: (name, parentId, content = '') => {
     const id = uuidv4();
     set((state) => ({

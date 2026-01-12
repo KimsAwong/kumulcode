@@ -34,6 +34,56 @@ export interface FileSystemItem {
   content?: string;
   isOpen?: boolean;
 }
+// --- App Schema Definitions ---
+export interface SchemaRoute {
+  path: string;
+  component: string;
+  label?: string;
+  exact?: boolean;
+  description?: string;
+}
+export interface SchemaComponent {
+  name: string;
+  description: string;
+  props?: Record<string, string>;
+  path?: string;
+}
+export interface SchemaEndpoint {
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+  path: string;
+  description: string;
+  parameters?: Record<string, string>;
+}
+export interface SchemaModel {
+  name: string;
+  description?: string;
+  fields: Record<string, string>;
+}
+export interface SchemaFeature {
+  name: string;
+  description: string;
+  status: 'planned' | 'in-progress' | 'completed';
+  priority?: 'low' | 'medium' | 'high';
+}
+export interface AppSchema {
+  metadata: {
+    name: string;
+    description: string;
+    version: string;
+    theme?: string;
+  };
+  navigation: {
+    routes: SchemaRoute[];
+  };
+  components: SchemaComponent[];
+  backend: {
+    endpoints: SchemaEndpoint[];
+  };
+  database: {
+    models: SchemaModel[];
+  };
+  features: SchemaFeature[];
+}
 export interface ChatState {
   messages: Message[];
   sessionId: string;
@@ -41,6 +91,7 @@ export interface ChatState {
   model: string;
   streamingMessage?: string;
   files: Record<string, FileSystemItem>;
+  appSchema?: AppSchema;
 }
 export interface SessionInfo {
   id: string;

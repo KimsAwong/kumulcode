@@ -1,9 +1,10 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Loader2, Save } from 'lucide-react';
+import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Loader2, Save, Map } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileExplorer } from './FileExplorer';
 import { CodeEditor } from './CodeEditor';
+import { SchemaViewer } from './SchemaViewer';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import {
@@ -34,6 +35,7 @@ const RefreshButton = () => {
 };
 export function PreviewPanel() {
   const files = useVirtualFS(s => s.files);
+  const appSchema = useVirtualFS(s => s.appSchema);
   const selectedFileId = useVirtualFS(s => s.selectedFileId);
   const updateFileContent = useVirtualFS(s => s.updateFileContent);
   const selectedFile = selectedFileId ? files[selectedFileId] : null;
@@ -90,6 +92,10 @@ export function PreviewPanel() {
               <Code2 className="w-3.5 h-3.5 mr-1.5" />
               Code
             </TabsTrigger>
+            <TabsTrigger value="blueprint" className="text-xs px-3 h-7 data-[state=active]:bg-background">
+              <Map className="w-3.5 h-3.5 mr-1.5" />
+              Blueprint
+            </TabsTrigger>
           </TabsList>
           <div className="flex items-center gap-2">
             {isSyncing && (
@@ -107,8 +113,6 @@ export function PreviewPanel() {
               </Button>
             </div>
             <div className="h-4 w-px bg-border mx-1" />
-            {/* We can't put RefreshButton here directly because it needs SandpackProvider context.
-                It will be rendered inside the provider below. */}
             <Button
               size="sm"
               className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
@@ -198,6 +202,9 @@ export function PreviewPanel() {
               </div>
             </ResizablePanel>
           </ResizablePanelGroup>
+        </TabsContent>
+        <TabsContent value="blueprint" className="flex-1 m-0 h-full overflow-hidden">
+          <SchemaViewer schema={appSchema} />
         </TabsContent>
       </Tabs>
     </div>

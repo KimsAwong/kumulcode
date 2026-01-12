@@ -15,6 +15,7 @@ import { MessageSquare, Eye } from 'lucide-react';
 export function WorkspacePage() {
   const { projectId } = useParams();
   const setFiles = useVirtualFS(s => s.setFiles);
+  const setSchema = useVirtualFS(s => s.setSchema);
   const files = useVirtualFS(s => s.files);
   const isMobile = useIsMobile();
   const [projectTitle, setProjectTitle] = useState('Loading...');
@@ -28,8 +29,13 @@ export function WorkspacePage() {
         try {
           // Load messages and files
           const response = await chatService.getMessages();
-          if (response.success && response.data?.files) {
-            setFiles(response.data.files);
+          if (response.success) {
+            if (response.data?.files) {
+              setFiles(response.data.files);
+            }
+            if (response.data?.appSchema) {
+              setSchema(response.data.appSchema);
+            }
           }
           // Load session info for title
           const sessionsRes = await chatService.listSessions();
@@ -44,7 +50,7 @@ export function WorkspacePage() {
       };
       initWorkspace();
     }
-  }, [projectId, setFiles]);
+  }, [projectId, setFiles, setSchema]);
   const handleRename = async (newTitle: string) => {
     if (!projectId) return;
     setIsSaving(true);

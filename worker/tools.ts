@@ -1,7 +1,7 @@
-import type { WeatherResult, ErrorResult, FileSystemItem } from './types';
+import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema } from './types';
 import { mcpManager } from './mcp-client';
 import type { Env } from './core-utils';
-export type ToolResult = WeatherResult | { content: string } | ErrorResult;
+export type ToolResult = WeatherResult | { content: string } | ErrorResult | { schema: AppSchema };
 interface SerpApiResponse {
   knowledge_graph?: { title?: string; description?: string; source?: { link?: string } };
   answer_box?: { answer?: string; snippet?: string; title?: string; link?: string };
@@ -58,6 +58,28 @@ const customTools = [
           content: {
             type: 'string',
             description: 'The content of the file. Required for "write" action.'
+          }
+        },
+        required: ['action']
+      }
+    }
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'manage_schema',
+      description: 'Read, update, or replace the Application Schema. This schema is the blueprint of the app. ALWAYS update this before writing code to plan the architecture.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: {
+            type: 'string',
+            enum: ['read', 'update', 'replace'],
+            description: 'The action to perform. "read" gets current schema. "update" merges new fields. "replace" overwrites entirely.'
+          },
+          schema: {
+            type: 'object',
+            description: 'The partial or full AppSchema object. Required for "update" and "replace".'
           }
         },
         required: ['action']
@@ -140,6 +162,27 @@ function generateFileTree(files: Record<string, FileSystemItem>, parentId: strin
   }
   return output;
 }
+// --- Helper for Deep Merge ---
+function isObject(item: any) {
+  return (item && typeof item === 'object' && !Array.isArray(item));
+}
+function deepMerge(target: any, source: any) {
+  const output = Object.assign({}, target);
+  if (isObject(target) && isObject(source)) {
+    Object.keys(source).forEach(key => {
+      if (isObject(source[key])) {
+        if (!(key in target)) {
+          Object.assign(output, { [key]: source[key] });
+        } else {
+          output[key] = deepMerge(target[key], source[key]);
+        }
+      } else {
+        Object.assign(output, { [key]: source[key] });
+      }
+    });
+  }
+  return output;
+}
 // --- Search Helpers ---
 const createSearchUrl = (query: string, apiKey: string, numResults: number) => {
   const url = new URL('https://serpapi.com/search');
@@ -175,7 +218,7 @@ const formatSearchResults = (data: SerpApiResponse, query: string, numResults: n
       }
     });
   }
-  return results.length ? `�� Search results for "${query}":\n\n${results.join('\n\n')}`
+  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}` 
     : `No results found for "${query}".`;
 };
 async function performWebSearch(query: string, apiKey: string, numResults = 5): Promise<string> {
@@ -212,7 +255,7 @@ async function fetchWebContent(url: string): Promise<string> {
     if (!contentType.includes('text/')) throw new Error('Unsupported content type');
     const html = await response.text();
     const text = extractTextFromHtml(html);
-    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}`
+    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}` 
       : `No readable content found at ${url}`;
   } catch (error) {
     throw new Error(`Failed to fetch: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -222,7 +265,7 @@ async function fetchWebContent(url: string): Promise<string> {
 export async function executeTool(
   name: string,
   args: Record<string, unknown>,
-  context?: { files: Record<string, FileSystemItem>, env?: Env }
+  context?: { files: Record<string, FileSystemItem>, schema?: AppSchema, env?: Env }
 ): Promise<ToolResult> {
   try {
     switch (name) {
@@ -294,6 +337,51 @@ export async function executeTool(
           // Simple delete (orphans children if folder - in real app we'd recurse)
           delete context.files[item.id];
           return { content: `Deleted: ${path}` };
+        }
+        return { error: `Unknown action: ${action}` };
+      }
+      case 'manage_schema': {
+        if (!context) {
+          return { error: 'Context not available' };
+        }
+        const action = args.action as string;
+        const newSchema = args.schema as AppSchema;
+        if (action === 'read') {
+          return { 
+            content: context.schema 
+              ? JSON.stringify(context.schema, null, 2) 
+              : 'No schema defined yet.' 
+          };
+        }
+        if (action === 'replace') {
+          if (!newSchema) return { error: 'Schema object required for replace' };
+          // We mutate the context schema object directly if it exists, or we need a way to set it.
+          // Since context.schema is a reference passed from agent, we can't reassign the variable itself to affect the caller
+          // unless the caller passed a mutable container.
+          // However, in agent.ts we pass `workingSchema` which is an object.
+          // But `workingSchema` might be undefined initially.
+          // The caller (agent.ts) needs to handle the return value or we need to mutate a container.
+          // Let's return the new schema in the result and let the agent handle it.
+          return { 
+            content: 'Schema replaced successfully',
+            schema: newSchema
+          };
+        }
+        if (action === 'update') {
+          if (!newSchema) return { error: 'Schema object required for update' };
+          const currentSchema = context.schema || {
+            metadata: { name: 'Untitled', description: '', version: '0.1.0' },
+            navigation: { routes: [] },
+            components: [],
+            backend: { endpoints: [] },
+            database: { models: [] },
+            features: []
+          };
+          const updatedSchema = deepMerge(currentSchema, newSchema);
+          return {
+            content: 'Schema updated successfully',
+            schema: updatedSchema
+          };
         }
         return { error: `Unknown action: ${action}` };
       }

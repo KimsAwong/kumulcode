@@ -13,6 +13,7 @@ import type { Message, ToolCall } from '../../../worker/types';
 // Helper component for tool calls
 function ToolCallItem({ toolCall }: { toolCall: ToolCall }) {
   const isFileOp = toolCall.name === 'manage_file';
+  const isSchemaOp = toolCall.name === 'manage_schema';
   const args = toolCall.arguments as any;
   return (
     <div className="text-xs font-mono bg-black/5 dark:bg-black/30 rounded border border-black/5 dark:border-white/10 overflow-hidden my-1">
@@ -26,6 +27,11 @@ function ToolCallItem({ toolCall }: { toolCall: ToolCall }) {
             args.action === 'read' ? "bg-blue-500/20 text-blue-600 dark:text-blue-400" :
             "bg-gray-500/20 text-gray-600 dark:text-gray-400"
           )}>
+            {args.action}
+          </span>
+        )}
+        {isSchemaOp && (
+          <span className="ml-auto px-1.5 py-0.5 rounded text-[10px] uppercase font-bold bg-purple-500/20 text-purple-600 dark:text-purple-400">
             {args.action}
           </span>
         )}
@@ -84,6 +90,7 @@ export function ChatPanel() {
   const scrollRef = useRef<HTMLDivElement>(null);
   // Zustand selectors
   const setFiles = useVirtualFS(s => s.setFiles);
+  const setSchema = useVirtualFS(s => s.setSchema);
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -98,10 +105,13 @@ export function ChatPanel() {
         if (response.data.files) {
           setFiles(response.data.files);
         }
+        if (response.data.appSchema) {
+          setSchema(response.data.appSchema);
+        }
       }
     };
     loadMessages();
-  }, [setFiles]);
+  }, [setFiles, setSchema]);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isTyping) return;
@@ -127,6 +137,9 @@ export function ChatPanel() {
         setMessages(response.data.messages);
         if (response.data.files) {
           setFiles(response.data.files);
+        }
+        if (response.data.appSchema) {
+          setSchema(response.data.appSchema);
         }
       }
     } catch (error) {
@@ -175,8 +188,8 @@ export function ChatPanel() {
                 )}>
                   <div className={cn(
                     "px-4 py-3 rounded-2xl text-sm shadow-sm w-full",
-                    msg.role === 'user'
-                      ? "bg-primary text-primary-foreground rounded-tr-sm"
+                    msg.role === 'user' 
+                      ? "bg-primary text-primary-foreground rounded-tr-sm" 
                       : "bg-muted/50 border rounded-tl-sm"
                   )}>
                     {msg.content && <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>}
