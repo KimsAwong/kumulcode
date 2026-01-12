@@ -1,23 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box, Pencil, Square, LayoutTemplate, Shield, BookOpen } from 'lucide-react';
+import { 
+  Plus, 
+  ArrowRight, 
+  Sparkles, 
+  Loader2, 
+  Box, 
+  BookOpen, 
+  LayoutTemplate, 
+  Shield, 
+  Square,
+  Activity,
+  Users,
+  Zap
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { chatService } from '@/lib/chat';
 import type { SessionInfo } from '../../worker/types';
-import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +34,9 @@ import {
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { BrandManifesto } from '@/components/BrandManifesto';
+import { ProjectCard } from '@/components/dashboard/ProjectCard';
+import { GridPattern } from '@/components/ui/grid-pattern';
+import { getMockFileCount } from '@/lib/analytics-utils';
 export function HomePage() {
   const navigate = useNavigate();
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
@@ -59,6 +67,14 @@ export function HomePage() {
       setIsLoading(false);
     }
   };
+  // Calculate aggregated stats
+  const stats = useMemo(() => {
+    const totalProjects = sessions.length;
+    const totalFiles = sessions.reduce((acc, session) => acc + getMockFileCount(session.id), 0);
+    // Mock "Ambitions Realized" as a function of projects * complexity factor
+    const ambitionsRealized = Math.round(totalProjects * 1.5 + totalFiles * 0.2);
+    return { totalProjects, totalFiles, ambitionsRealized };
+  }, [sessions]);
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isCreating) return;
@@ -133,10 +149,6 @@ export function HomePage() {
       setIsRenaming(false);
     }
   };
-  const getProjectColor = (index: number) => {
-    const colors = ['bg-indigo-500', 'bg-purple-500', 'bg-violet-500', 'bg-fuchsia-500', 'bg-pink-500'];
-    return colors[index % colors.length];
-  };
   const container = {
     hidden: { opacity: 0 },
     show: {
@@ -156,13 +168,20 @@ export function HomePage() {
         <div className="absolute top-4 right-4 z-50">
           <ThemeToggle className="relative" />
         </div>
+        {/* Background Grid */}
+        <GridPattern 
+          width={40} 
+          height={40} 
+          className="absolute inset-0 z-0 opacity-[0.03] dark:opacity-[0.07]"
+          squares={[[1, 1], [2, 4], [5, 2], [8, 8], [12, 4]]}
+        />
         {/* Hero Section */}
-        <div className="relative py-20 md:py-32 px-4 text-center overflow-hidden">
+        <div className="relative py-20 md:py-32 px-4 text-center overflow-hidden z-10">
           {/* Background Elements */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/20 via-background to-background pointer-events-none" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
           <div className="relative z-10 max-w-4xl mx-auto space-y-8 animate-fade-in">
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
@@ -174,7 +193,7 @@ export function HomePage() {
               <div className="w-px h-3 bg-indigo-500/30 mx-1" />
               <span className="text-xs opacity-80 hover:underline">Read our Manifesto</span>
             </motion.div>
-            <motion.h1
+            <motion.h1 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.1 }}
@@ -185,7 +204,7 @@ export function HomePage() {
                 Ambition
               </span>
             </motion.h1>
-            <motion.p
+            <motion.p 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.6, delay: 0.2 }}
@@ -194,7 +213,7 @@ export function HomePage() {
               Demiurge is the visionary AI architect that transforms your intent into production-ready, full-stack applications.
             </motion.p>
             {/* Template Selection */}
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.25 }}
@@ -252,7 +271,7 @@ export function HomePage() {
                 </p>
               </div>
             </motion.div>
-            <motion.form
+            <motion.form 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
@@ -277,7 +296,7 @@ export function HomePage() {
                 {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Build <ArrowRight className="ml-2 w-5 h-5" /></>}
               </Button>
             </motion.form>
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5 }}
@@ -290,11 +309,54 @@ export function HomePage() {
             </motion.div>
           </div>
         </div>
+        {/* Stats Overview */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12 relative z-10">
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+            className="grid grid-cols-1 md:grid-cols-3 gap-4"
+          >
+            <Card className="bg-card/40 backdrop-blur-sm border-muted/40">
+              <CardContent className="p-6 flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-blue-500/10 text-blue-500">
+                  <Box className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="text-2xl font-bold">{stats.totalProjects}</div>
+                  <div className="text-sm text-muted-foreground">Total Visions</div>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="bg-card/40 backdrop-blur-sm border-muted/40">
+              <CardContent className="p-6 flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-purple-500/10 text-purple-500">
+                  <Activity className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="text-2xl font-bold">{stats.totalFiles}</div>
+                  <div className="text-sm text-muted-foreground">Files Generated</div>
+                </div>
+              </CardContent>
+            </Card>
+            <Card className="bg-card/40 backdrop-blur-sm border-muted/40">
+              <CardContent className="p-6 flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-green-500/10 text-green-500">
+                  <Zap className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="text-2xl font-bold">{stats.ambitionsRealized}</div>
+                  <div className="text-sm text-muted-foreground">Ambition Score</div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </div>
         {/* Projects Grid */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 relative z-10">
           <div className="flex items-center justify-between mb-8 border-b pb-4">
             <h2 className="text-2xl font-semibold flex items-center gap-2 font-display">
-              <Clock className="w-5 h-5 text-muted-foreground" />
+              <Users className="w-5 h-5 text-muted-foreground" />
               Your Portfolio
             </h2>
           </div>
@@ -310,9 +372,9 @@ export function HomePage() {
               className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
             >
               {/* New Project Card */}
-              <motion.div variants={item}>
+              <motion.div variants={item} className="h-full">
                 <Card 
-                  className="group relative border-dashed border-2 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all cursor-pointer flex flex-col items-center justify-center min-h-[220px] h-full bg-transparent"
+                  className="group relative border-dashed border-2 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all cursor-pointer flex flex-col items-center justify-center h-full min-h-[240px] bg-transparent"
                   onClick={handleCreateProject}
                 >
                   <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 group-hover:bg-indigo-500/20 flex items-center justify-center mb-4 transition-colors duration-300">
@@ -325,52 +387,14 @@ export function HomePage() {
               {/* Existing Projects */}
               <AnimatePresence>
                 {sessions.map((session, index) => (
-                  <motion.div key={session.id} variants={item} layout>
-                    <Card 
-                      className="group hover:shadow-2xl hover:shadow-indigo-500/10 hover:-translate-y-1 transition-all duration-300 cursor-pointer border-muted/40 bg-card/50 backdrop-blur-sm h-full flex flex-col overflow-hidden"
-                      onClick={() => navigate(`/workspace/${session.id}`)}
-                    >
-                      <div className={`h-2 w-full ${getProjectColor(index)} opacity-80`} />
-                      <CardHeader className="pb-3 pt-5">
-                        <div className="flex justify-between items-start">
-                          <div className={`w-10 h-10 rounded-xl ${getProjectColor(index)} bg-opacity-10 flex items-center justify-center text-white shadow-inner`}>
-                            <Layout className="w-5 h-5" />
-                          </div>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity hover:bg-indigo-500/10 hover:text-indigo-500">
-                                <MoreHorizontal className="w-4 h-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={(e) => openRenameDialog(e, session)}>
-                                <Pencil className="w-4 h-4 mr-2" />
-                                Rename
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem 
-                                className="text-red-600 focus:text-red-600"
-                                onClick={(e) => handleDeleteSession(e, session.id)}
-                              >
-                                <Trash2 className="w-4 h-4 mr-2" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                        <CardTitle className="mt-4 text-xl truncate font-display tracking-tight">{session.title}</CardTitle>
-                        <CardDescription className="line-clamp-2 mt-2">
-                          Created {new Date(session.createdAt).toLocaleDateString()}
-                        </CardDescription>
-                      </CardHeader>
-                      <CardFooter className="pt-4 mt-auto border-t border-muted/20 text-xs text-muted-foreground flex justify-between items-center bg-muted/5">
-                        <span>Active {formatDistanceToNow(session.lastActive)} ago</span>
-                        <span className="opacity-0 group-hover:opacity-100 transition-opacity text-indigo-500 font-medium flex items-center gap-1">
-                          Enter Workspace <ArrowRight className="w-3 h-3" />
-                        </span>
-                      </CardFooter>
-                    </Card>
-                  </motion.div>
+                  <ProjectCard 
+                    key={session.id}
+                    session={session}
+                    index={index}
+                    onOpen={(id) => navigate(`/workspace/${id}`)}
+                    onRename={openRenameDialog}
+                    onDelete={handleDeleteSession}
+                  />
                 ))}
               </AnimatePresence>
               {sessions.length === 0 && !isLoading && (

@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import {
-  MoreHorizontal,
-  ArrowRight,
-  Clock,
-  FileText,
-  Activity,
-  Download,
-  Trash2,
+import { 
+  MoreHorizontal, 
+  ArrowRight, 
+  Clock, 
+  FileText, 
+  Activity, 
+  Download, 
+  Trash2, 
   Pencil,
   FolderOpen
 } from 'lucide-react';
@@ -23,11 +23,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  generateActivityData,
-  getMockFileCount,
-  calculateComplexity,
-  getComplexityColor
+import { 
+  generateActivityData, 
+  getMockFileCount, 
+  calculateComplexity, 
+  getComplexityColor 
 } from '@/lib/analytics-utils';
 import type { SessionInfo } from '../../../worker/types';
 import { cn } from '@/lib/utils';
@@ -65,7 +65,7 @@ export function ProjectCard({ session, index, onOpen, onRename, onDelete }: Proj
       transition={{ duration: 0.3, delay: index * 0.05 }}
       className="h-full"
     >
-      <Card
+      <Card 
         className="group relative h-full overflow-hidden border-muted/40 bg-card/40 backdrop-blur-sm hover:shadow-2xl hover:shadow-indigo-500/10 hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col"
         onClick={() => onOpen(session.id)}
       >
@@ -84,9 +84,9 @@ export function ProjectCard({ session, index, onOpen, onRename, onDelete }: Proj
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
                   className="h-8 w-8 -mr-2 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/10 hover:text-primary"
                 >
                   <MoreHorizontal className="w-4 h-4" />
@@ -102,7 +102,7 @@ export function ProjectCard({ session, index, onOpen, onRename, onDelete }: Proj
                   Rename
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
+                <DropdownMenuItem 
                   className="text-red-600 focus:text-red-600 focus:bg-red-50 dark:focus:bg-red-950/50"
                   onClick={(e) => onDelete(e, session.id)}
                 >
@@ -114,9 +114,9 @@ export function ProjectCard({ session, index, onOpen, onRename, onDelete }: Proj
           </div>
         </CardHeader>
         <CardContent className="flex-1 relative z-10 pb-2">
-          {/* Mini Chart - Added min-w-0 to parent to prevent flex collapse */}
-          <div className="h-24 w-full mt-2 -ml-2 min-w-0 min-h-0">
-            <ResponsiveContainer width="100%" height={96}>
+          {/* Mini Chart */}
+          <div className="h-24 w-full mt-2 -ml-2">
+            <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={activityData}>
                 <defs>
                   <linearGradient id={`gradient-${index}`} x1="0" y1="0" x2="0" y2="1">
@@ -124,12 +124,12 @@ export function ProjectCard({ session, index, onOpen, onRename, onDelete }: Proj
                     <stop offset="95%" stopColor={getStrokeColor(index)} stopOpacity={0}/>
                   </linearGradient>
                 </defs>
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke={getStrokeColor(index)}
-                  fillOpacity={1}
-                  fill={`url(#gradient-${index})`}
+                <Area 
+                  type="monotone" 
+                  dataKey="value" 
+                  stroke={getStrokeColor(index)} 
+                  fillOpacity={1} 
+                  fill={`url(#gradient-${index})`} 
                   strokeWidth={2}
                 />
               </AreaChart>
