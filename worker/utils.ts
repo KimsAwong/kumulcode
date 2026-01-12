@@ -104,3 +104,95 @@ export function extractImports(content: string, language: string): string[] {
   }
   return Array.from(imports);
 }
+// --- Static Analysis for Backend Inference ---
+export interface FrontendAnalysis {
+  endpoints: Array<{ method: string; path: string; usage: string }>;
+  models: Array<{ name: string; definition: string; file: string }>;
+  auth: {
+    headers: string[];
+    tokens: string[];
+    contexts: string[];
+  };
+}
+/**
+ * Analyzes frontend code to infer backend requirements.
+ */
+export function analyzeFrontendCode(files: Record<string, FileSystemItem>): FrontendAnalysis {
+  const analysis: FrontendAnalysis = {
+    endpoints: [],
+    models: [],
+    auth: { headers: [], tokens: [], contexts: [] }
+  };
+  // Helper to extract interfaces/types with brace counting
+  const extractDefinitions = (content: string, fileName: string) => {
+    const regex = /(?:export\s+)?(?:interface|type)\s+(\w+)/g;
+    let match;
+    while ((match = regex.exec(content)) !== null) {
+      const name = match[1];
+      const startIndex = match.index;
+      const openBrace = content.indexOf('{', startIndex);
+      if (openBrace !== -1 && openBrace < startIndex + 50) { // Ensure brace is close to declaration
+        let balance = 1;
+        let endIndex = -1;
+        for (let i = openBrace + 1; i < content.length; i++) {
+          if (content[i] === '{') balance++;
+          if (content[i] === '}') balance--;
+          if (balance === 0) {
+            endIndex = i;
+            break;
+          }
+        }
+        if (endIndex !== -1) {
+          analysis.models.push({
+            name,
+            definition: content.substring(startIndex, endIndex + 1),
+            file: fileName
+          });
+        }
+      }
+    }
+  };
+  // Iterate through all files
+  Object.values(files).forEach(file => {
+    if (file.type !== 'file' || !file.content) return;
+    if (!/\.(ts|tsx|js|jsx)$/.test(file.name)) return;
+    const content = file.content;
+    // 1. Extract API Calls
+    // Matches: fetch('/api...', axios.get('/api...', api.post('/api...
+    const apiRegex = /(?:fetch|axios\.(?:get|post|put|delete|patch)|api\.(?:get|post|put|delete|patch)|http\.(?:get|post|put|delete|patch))\s*\(\s*(?:['"`]([^'"`]+)['"`]|`([^`]+)`)/g;
+    let apiMatch;
+    while ((apiMatch = apiRegex.exec(content)) !== null) {
+      const path = apiMatch[1] || apiMatch[2];
+      if (path && (path.startsWith('/') || path.startsWith('http'))) {
+        let method = 'GET';
+        const fullMatch = apiMatch[0].toLowerCase();
+        if (fullMatch.includes('post')) method = 'POST';
+        else if (fullMatch.includes('put')) method = 'PUT';
+        else if (fullMatch.includes('delete')) method = 'DELETE';
+        else if (fullMatch.includes('patch')) method = 'PATCH';
+        analysis.endpoints.push({
+          method,
+          path,
+          usage: `Found in ${file.name}`
+        });
+      }
+    }
+    // 2. Extract Models
+    extractDefinitions(content, file.name);
+    // 3. Auth Patterns
+    if (content.includes('Authorization') || content.includes('Bearer ')) {
+      analysis.auth.headers.push(`Found Authorization header usage in ${file.name}`);
+    }
+    if (content.includes('localStorage') && (content.includes('token') || content.includes('auth'))) {
+      analysis.auth.tokens.push(`Found token storage access in ${file.name}`);
+    }
+    if (content.includes('AuthContext') || content.includes('useAuth')) {
+      analysis.auth.contexts.push(`Found AuthContext usage in ${file.name}`);
+    }
+  });
+  // Deduplicate endpoints
+  const uniqueEndpoints = new Map();
+  analysis.endpoints.forEach(e => uniqueEndpoints.set(`${e.method}:${e.path}`, e));
+  analysis.endpoints = Array.from(uniqueEndpoints.values());
+  return analysis;
+}

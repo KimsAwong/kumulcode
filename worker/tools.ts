@@ -1,7 +1,7 @@
 import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema, SafetySettings, KnowledgeBase, Pattern, RepositoryMetadata, UserSettings, GitHubState, GitHubFile } from './types';
 import { mcpManager } from './mcp-client.ts';
 import type { Env } from './core-utils.ts';
-import { generateFileTreeString, extractImports, resolvePath } from './utils.ts';
+import { generateFileTreeString, extractImports, resolvePath, analyzeFrontendCode } from './utils.ts';
 import { RepositoryLearner } from './repository-learner.ts';
 import { GitHubManager } from './github-manager.ts';
 export type ToolResult = WeatherResult | { content: string } | ErrorResult | { schema: AppSchema } | { knowledgeBase: KnowledgeBase } | { github: GitHubState };
@@ -120,6 +120,18 @@ const customTools = [
           }
         },
         required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'infer_backend_requirements',
+      description: 'Analyze frontend source code to infer backend API endpoints, data models, and auth requirements.',
+      parameters: {
+        type: 'object',
+        properties: {},
+        required: []
       }
     }
   },
@@ -285,6 +297,11 @@ export async function executeTool(
       case 'analyze_dependencies': {
         // ... (existing analyze_dependencies implementation)
         return { error: 'Analyze dependencies not implemented in this snippet for brevity' };
+      }
+      case 'infer_backend_requirements': {
+        if (!context?.files) return { error: 'No files available for analysis' };
+        const analysis = analyzeFrontendCode(context.files);
+        return { content: JSON.stringify(analysis, null, 2) };
       }
       case 'ask_clarification': {
         const q = args.question as string;

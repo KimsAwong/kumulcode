@@ -43,6 +43,22 @@ You have access to a "Knowledge Base" and tools to learn from external repositor
    - Adapt it to the current Tech Stack (e.g., convert Python logic to Node.js if needed).
    - Ensure it fits the current App Schema.
 `;
+const BACKEND_INFERENCE_PROTOCOL = `
+BACKEND INFERENCE PROTOCOL:
+When asked to infer backend requirements or "Infer from Frontend":
+1. **EXECUTE**: Use the \`infer_backend_requirements\` tool immediately.
+2. **ANALYZE**: Review the JSON output.
+   - Identify API endpoints called by the frontend.
+   - Identify data models defined in interfaces/types.
+   - Identify authentication patterns (headers, tokens).
+3. **PLAN**: Compare the inferred requirements with the current \`AppSchema\`.
+   - Are there missing endpoints?
+   - Do the data models match?
+4. **UPDATE SCHEMA**: Use \`manage_schema\` to update the blueprint with the inferred endpoints and models.
+5. **GENERATE**: If requested, generate the backend code (e.g., Python/FastAPI, Node/Express) that implements these endpoints and models.
+   - Ensure route paths match exactly.
+   - Ensure request/response bodies match the inferred models.
+`;
 const SURGICAL_MODIFICATION_PROTOCOL = `
 SURGICAL MODIFICATION PROTOCOL:
 1. **INTENT CLASSIFICATION**:
@@ -449,6 +465,7 @@ export class ChatHandler {
       content: `${PRINCIPAL_ENGINEER_PERSONA}
 ${guardrailsContext}
 ${KNOWLEDGE_ENGINE_PROTOCOLS}
+${BACKEND_INFERENCE_PROTOCOL}
 ${SURGICAL_MODIFICATION_PROTOCOL}
 ${REASONING_CORE}
 ${POLYGLOT_STANDARDS}
