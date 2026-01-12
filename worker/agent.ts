@@ -1,10 +1,26 @@
 import { Agent } from 'agents';
 import type { Env } from './core-utils';
-import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings } from './types';
+import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings, Migration } from './types';
 import { ChatHandler } from './chat';
 import { API_RESPONSES } from './config';
 import { createMessage, createStreamResponse, createEncoder } from './utils';
 import { getTemplate } from './templates';
+const CURRENT_SCHEMA_VERSION = "1.0.0";
+// Registry of all migrations
+const ALL_MIGRATIONS: Migration[] = [
+    // Example migration (placeholder for future use)
+    /*
+    {
+        id: "init-v1",
+        fromVersion: "0.0.0",
+        toVersion: "1.0.0",
+        description: "Initialize schema versioning",
+        apply: (snapshot, schema) => {
+            return { updatedSnapshot: snapshot, updatedAppSchema: schema };
+        }
+    }
+    */
+];
 /**
  * ChatAgent - Main agent class using Cloudflare Agents SDK
  */
@@ -53,13 +69,18 @@ export class ChatAgent extends Agent<Env, ChatState> {
       components: [],
       backend: { endpoints: [] },
       database: { models: [] },
-      features: []
+      features: [],
+      schemaVersion: {
+        currentVersion: CURRENT_SCHEMA_VERSION,
+        appliedMigrations: [],
+        lastMigratedAt: Date.now()
+      }
     },
     snapshots: [],
     customInstructions: '',
     safetySettings: {
       strictMode: true,
-      maxStepsPerSession: 100, // Increased to allow complex engineering tasks
+      maxStepsPerSession: 100,
       allowExternalRequests: false
     },
     usage: {
@@ -68,6 +89,79 @@ export class ChatAgent extends Agent<Env, ChatState> {
       lastReset: Date.now()
     }
   };
+  /**
+   * Helper: Compare semver strings
+   * Returns 1 if v1 > v2, -1 if v1 < v2, 0 if equal
+   */
+  private compareVersions(v1: string, v2: string): number {
+    const p1 = v1.split('.').map(Number);
+    const p2 = v2.split('.').map(Number);
+    for (let i = 0; i < Math.max(p1.length, p2.length); i++) {
+      const n1 = p1[i] || 0;
+      const n2 = p2[i] || 0;
+      if (n1 > n2) return 1;
+      if (n1 < n2) return -1;
+    }
+    return 0;
+  }
+  /**
+   * Helper: Check if v1 is older than v2
+   */
+  private isVersionOlder(v1: string, v2: string): boolean {
+    return this.compareVersions(v1, v2) < 0;
+  }
+  /**
+   * Apply pending migrations to the snapshot and schema
+   */
+  private applyMigrations(snapshot: Snapshot, appSchema: AppSchema): { updatedSnapshot: Snapshot, updatedAppSchema: AppSchema } {
+    let currentSnapshot = snapshot;
+    let currentAppSchema = appSchema;
+    // Initialize schemaVersion if missing (legacy data)
+    if (!currentAppSchema.schemaVersion) {
+        currentAppSchema.schemaVersion = {
+            currentVersion: "0.0.0",
+            appliedMigrations: [],
+            lastMigratedAt: Date.now()
+        };
+    }
+    const appliedMigrationIds = currentAppSchema.schemaVersion.appliedMigrations || [];
+    const currentSchemaVersion = currentAppSchema.schemaVersion.currentVersion || "0.0.0";
+    // Filter and sort applicable migrations
+    const migrationsToApply = ALL_MIGRATIONS.filter(migration =>
+      !appliedMigrationIds.includes(migration.id) &&
+      this.isVersionOlder(currentSchemaVersion, migration.fromVersion) &&
+      !this.isVersionOlder(CURRENT_SCHEMA_VERSION, migration.toVersion) // Don't apply future migrations
+    ).sort((a, b) => this.compareVersions(a.fromVersion, b.fromVersion));
+    // Apply migrations sequentially
+    for (const migration of migrationsToApply) {
+      console.log(`Applying migration: ${migration.id} (${migration.description})`);
+      try {
+        const result = migration.apply(currentSnapshot, currentAppSchema);
+        currentSnapshot = result.updatedSnapshot;
+        currentAppSchema = result.updatedAppSchema;
+        appliedMigrationIds.push(migration.id);
+        // Update version info after successful migration
+        currentAppSchema.schemaVersion = {
+            currentVersion: migration.toVersion,
+            appliedMigrations: appliedMigrationIds,
+            lastMigratedAt: Date.now()
+        };
+      } catch (error) {
+        console.error(`Migration ${migration.id} failed:`, error);
+        // Stop applying further migrations on error to prevent inconsistent state
+        break;
+      }
+    }
+    // Ensure final schema version is set to current if we are up to date
+    if (this.isVersionOlder(currentAppSchema.schemaVersion.currentVersion, CURRENT_SCHEMA_VERSION)) {
+      currentAppSchema.schemaVersion = {
+        currentVersion: CURRENT_SCHEMA_VERSION,
+        appliedMigrations: appliedMigrationIds,
+        lastMigratedAt: Date.now()
+      };
+    }
+    return { updatedSnapshot: currentSnapshot, updatedAppSchema: currentAppSchema };
+  }
   /**
    * Initialize chat handler when agent starts
    */
@@ -100,13 +194,26 @@ export class ChatAgent extends Agent<Env, ChatState> {
     if (!this.state.safetySettings) {
       updates.safetySettings = this.initialState.safetySettings;
     } else if (this.state.safetySettings.maxStepsPerSession < 100) {
-      // Upgrade existing sessions to the new limit
       updates.safetySettings = {
         ...this.state.safetySettings,
         maxStepsPerSession: 100
       };
     }
     if (!this.state.usage) updates.usage = this.initialState.usage;
+    // Apply Schema Migrations
+    const schemaToMigrate = updates.appSchema || this.state.appSchema;
+    const filesToMigrate = updates.files || this.state.files;
+    if (schemaToMigrate && filesToMigrate) {
+        const tempSnapshot: Snapshot = {
+            files: filesToMigrate,
+            appSchema: schemaToMigrate,
+            timestamp: Date.now(),
+            schemaVersion: schemaToMigrate.schemaVersion
+        };
+        const { updatedSnapshot, updatedAppSchema } = this.applyMigrations(tempSnapshot, schemaToMigrate);
+        updates.files = updatedSnapshot.files;
+        updates.appSchema = updatedAppSchema;
+    }
     if (Object.keys(updates).length > 0) {
       this.setState({ ...this.state, ...updates });
     }
@@ -184,7 +291,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
     const snapshot: Snapshot = {
       files: JSON.parse(JSON.stringify(this.state.files)),
       appSchema: this.state.appSchema ? JSON.parse(JSON.stringify(this.state.appSchema)) : undefined,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      schemaVersion: this.state.appSchema?.schemaVersion
     };
     const newSnapshots = [...this.state.snapshots, snapshot].slice(-10);
     const userMessage = createMessage('user', message.trim());
@@ -243,10 +351,14 @@ export class ChatAgent extends Agent<Env, ChatState> {
               files: workingFiles,
               appSchema: response.newSchema || this.state.appSchema
             });
-          } catch (error) {
+          } catch (error: any) {
             console.error('Streaming error:', error);
+            let errorMessage = 'Sorry, I encountered an error processing your request.';
+            // AI Gateway Configuration Error Handling
+            if (error?.status === 400 && (JSON.stringify(error).includes("Please configure AI Gateway") || error?.message?.includes("Please configure AI Gateway"))) {
+                errorMessage = "⚠️ **Configuration Error**: Cloudflare AI Gateway is not configured correctly.\n\nPlease ensure `CF_AI_BASE_URL` and `CF_AI_API_KEY` are set in your worker settings or `.dev.vars` file.";
+            }
             try {
-              const errorMessage = 'Sorry, I encountered an error processing your request.';
               writer.write(encoder.encode(errorMessage));
               const errorMsg = createMessage('assistant', errorMessage);
               this.setState({
@@ -290,9 +402,22 @@ export class ChatAgent extends Agent<Env, ChatState> {
         success: true,
         data: this.state
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Chat processing error:', error);
       this.setState({ ...this.state, isProcessing: false });
+      // AI Gateway Configuration Error Handling for Non-Streaming
+      if (error?.status === 400 && (JSON.stringify(error).includes("Please configure AI Gateway") || error?.message?.includes("Please configure AI Gateway"))) {
+          const errorMessage = "⚠️ **Configuration Error**: Cloudflare AI Gateway is not configured correctly. Please check your settings.";
+          const errorMsg = createMessage('assistant', errorMessage);
+          this.setState({
+            ...this.state,
+            messages: [...this.state.messages, errorMsg]
+          });
+          return Response.json({
+            success: true,
+            data: this.state
+          });
+      }
       return Response.json({
         success: false,
         error: API_RESPONSES.PROCESSING_ERROR

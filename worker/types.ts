@@ -98,6 +98,12 @@ export interface TechStack {
     deployment: string;
   };
 }
+// --- Migration Types ---
+export interface SchemaVersion {
+  currentVersion: string; // e.g., "1.0.0" (semver)
+  appliedMigrations: string[]; // e.g., ["migration-v0.1-to-v0.2"]
+  lastMigratedAt: number; // timestamp
+}
 export interface AppSchema {
   metadata: {
     name: string;
@@ -119,11 +125,20 @@ export interface AppSchema {
     models: SchemaModel[];
   };
   features: SchemaFeature[];
+  schemaVersion?: SchemaVersion; // Track schema version
 }
 export interface Snapshot {
   files: Record<string, FileSystemItem>;
   appSchema?: AppSchema;
   timestamp: number;
+  schemaVersion?: SchemaVersion; // Track snapshot version
+}
+export interface Migration {
+  id: string; // Unique ID for the migration
+  fromVersion: string; // Semantic version string
+  toVersion: string; // Semantic version string
+  description: string;
+  apply: (snapshot: Snapshot, appSchema: AppSchema) => { updatedSnapshot: Snapshot, updatedAppSchema: AppSchema };
 }
 export interface SafetySettings {
   strictMode: boolean; // Enforces stricter system prompts regarding scope
