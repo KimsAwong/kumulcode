@@ -94,6 +94,16 @@ export interface Snapshot {
   appSchema?: AppSchema;
   timestamp: number;
 }
+export interface SafetySettings {
+  strictMode: boolean; // Enforces stricter system prompts regarding scope
+  maxStepsPerSession: number; // Cost control
+  allowExternalRequests: boolean; // Security constraint
+}
+export interface UsageStats {
+  stepCount: number;
+  tokenCount: number; // Estimated
+  lastReset: number;
+}
 export interface ChatState {
   messages: Message[];
   sessionId: string;
@@ -104,6 +114,8 @@ export interface ChatState {
   appSchema?: AppSchema;
   snapshots: Snapshot[];
   customInstructions?: string;
+  safetySettings: SafetySettings;
+  usage: UsageStats;
 }
 export interface SessionInfo {
   id: string;

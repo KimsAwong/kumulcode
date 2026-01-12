@@ -1,6 +1,6 @@
 import { Agent } from 'agents';
 import type { Env } from './core-utils';
-import type { ChatState, FileSystemItem, AppSchema, Snapshot } from './types';
+import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings } from './types';
 import { ChatHandler } from './chat';
 import { API_RESPONSES } from './config';
 import { createMessage, createStreamResponse, createEncoder } from './utils';
@@ -28,7 +28,17 @@ export class ChatAgent extends Agent<Env, ChatState> {
       features: []
     },
     snapshots: [],
-    customInstructions: ''
+    customInstructions: '',
+    safetySettings: {
+      strictMode: true,
+      maxStepsPerSession: 50,
+      allowExternalRequests: false
+    },
+    usage: {
+      stepCount: 0,
+      tokenCount: 0,
+      lastReset: Date.now()
+    }
   };
   /**
    * Initialize chat handler when agent starts
@@ -39,36 +49,21 @@ export class ChatAgent extends Agent<Env, ChatState> {
       this.env.CF_AI_API_KEY,
       this.state.model
     );
-    // Ensure root exists if state was migrated/empty
+    // Ensure state migration for existing sessions
+    const updates: Partial<ChatState> = {};
     if (!this.state.files || !this.state.files['root']) {
-      this.setState({
-        ...this.state,
-        files: {
-          'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
-          ...this.state.files
-        }
-      });
+      updates.files = {
+        'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
+        ...(this.state.files || {})
+      };
     }
-    // Ensure schema exists
-    if (!this.state.appSchema) {
-      this.setState({
-        ...this.state,
-        appSchema: this.initialState.appSchema
-      });
-    }
-    // Ensure snapshots array exists
-    if (!this.state.snapshots) {
-      this.setState({
-        ...this.state,
-        snapshots: []
-      });
-    }
-    // Ensure customInstructions exists
-    if (this.state.customInstructions === undefined) {
-      this.setState({
-        ...this.state,
-        customInstructions: ''
-      });
+    if (!this.state.appSchema) updates.appSchema = this.initialState.appSchema;
+    if (!this.state.snapshots) updates.snapshots = [];
+    if (this.state.customInstructions === undefined) updates.customInstructions = '';
+    if (!this.state.safetySettings) updates.safetySettings = this.initialState.safetySettings;
+    if (!this.state.usage) updates.usage = this.initialState.usage;
+    if (Object.keys(updates).length > 0) {
+      this.setState({ ...this.state, ...updates });
     }
     console.log(`ChatAgent ${this.name} initialized with session ${this.state.sessionId}`);
   }
@@ -129,6 +124,13 @@ export class ChatAgent extends Agent<Env, ChatState> {
         error: API_RESPONSES.MISSING_MESSAGE
       }, { status: 400 });
     }
+    // GUARDRAIL: Cost Control / Abuse Prevention
+    if (this.state.usage.stepCount >= this.state.safetySettings.maxStepsPerSession) {
+      return Response.json({
+        success: false,
+        error: `Session limit reached (${this.state.safetySettings.maxStepsPerSession} steps). Please start a new session or increase limits in settings.`
+      }, { status: 429 });
+    }
     if (model && model !== this.state.model) {
       this.setState({ ...this.state, model });
       this.chatHandler?.updateModel(model);
@@ -139,23 +141,27 @@ export class ChatAgent extends Agent<Env, ChatState> {
       appSchema: this.state.appSchema ? JSON.parse(JSON.stringify(this.state.appSchema)) : undefined,
       timestamp: Date.now()
     };
-    // Keep only last 10 snapshots
     const newSnapshots = [...this.state.snapshots, snapshot].slice(-10);
     const userMessage = createMessage('user', message.trim());
+    // Update state with new message and increment usage
     this.setState({
       ...this.state,
       messages: [...this.state.messages, userMessage],
       isProcessing: true,
-      snapshots: newSnapshots
+      snapshots: newSnapshots,
+      usage: {
+        ...this.state.usage,
+        stepCount: this.state.usage.stepCount + 1
+      }
     });
     try {
       if (!this.chatHandler) {
         throw new Error('Chat handler not initialized');
       }
-      // Create working copies
       const workingFiles = JSON.parse(JSON.stringify(this.state.files));
       const currentSchema = this.state.appSchema;
       const customInstructions = this.state.customInstructions;
+      const safetySettings = this.state.safetySettings;
       if (stream) {
         const { readable, writable } = new TransformStream();
         const writer = writable.getWriter();
@@ -170,6 +176,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
               this.env,
               currentSchema,
               customInstructions,
+              safetySettings,
               (chunk: string) => {
                 try {
                   this.setState({
@@ -183,14 +190,13 @@ export class ChatAgent extends Agent<Env, ChatState> {
               }
             );
             const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
-            // Update state with final response AND the mutated files/schema
             this.setState({
               ...this.state,
               messages: [...this.state.messages, assistantMessage],
               isProcessing: false,
               streamingMessage: '',
-              files: workingFiles, // Persist file changes
-              appSchema: response.newSchema || this.state.appSchema // Persist schema changes
+              files: workingFiles,
+              appSchema: response.newSchema || this.state.appSchema
             });
           } catch (error) {
             console.error('Streaming error:', error);
@@ -224,7 +230,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
         workingFiles,
         this.env,
         currentSchema,
-        customInstructions
+        customInstructions,
+        safetySettings
       );
       const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
       this.setState({
@@ -250,7 +257,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
   private handleClearMessages(): Response {
     this.setState({
       ...this.state,
-      messages: []
+      messages: [],
+      usage: { ...this.state.usage, stepCount: 0 } // Reset usage on clear
     });
     return Response.json({
       success: true,
@@ -269,38 +277,17 @@ export class ChatAgent extends Agent<Env, ChatState> {
   private handleSyncFiles(body: { files: Record<string, FileSystemItem> }): Response {
     const { files } = body;
     if (!files) {
-      return Response.json({
-        success: false,
-        error: 'Files data is required'
-      }, { status: 400 });
+      return Response.json({ success: false, error: 'Files data is required' }, { status: 400 });
     }
-    this.setState({
-      ...this.state,
-      files: files
-    });
-    return Response.json({
-      success: true,
-      data: this.state
-    });
+    this.setState({ ...this.state, files: files });
+    return Response.json({ success: true, data: this.state });
   }
   private handleSetupSession(body: { templateId: string }): Response {
     const { templateId } = body;
-    if (!templateId) {
-      return Response.json({
-        success: false,
-        error: 'Template ID is required'
-      }, { status: 400 });
-    }
+    if (!templateId) return Response.json({ success: false, error: 'Template ID is required' }, { status: 400 });
     const template = getTemplate(templateId);
-    if (!template) {
-      return Response.json({
-        success: false,
-        error: 'Invalid template ID'
-      }, { status: 400 });
-    }
-    // Merge template files with existing files (or overwrite)
+    if (!template) return Response.json({ success: false, error: 'Invalid template ID' }, { status: 400 });
     const newFiles = { ...this.state.files, ...template.files };
-    // Add a system message indicating template setup
     const systemMsg = createMessage('system', `Project initialized with template: ${template.name}`);
     this.setState({
       ...this.state,
@@ -308,17 +295,11 @@ export class ChatAgent extends Agent<Env, ChatState> {
       appSchema: template.schema,
       messages: [...this.state.messages, systemMsg]
     });
-    return Response.json({
-      success: true,
-      data: this.state
-    });
+    return Response.json({ success: true, data: this.state });
   }
   private handleUndo(): Response {
     if (this.state.snapshots.length === 0) {
-      return Response.json({
-        success: false,
-        error: 'No snapshots available to undo'
-      }, { status: 400 });
+      return Response.json({ success: false, error: 'No snapshots available to undo' }, { status: 400 });
     }
     const lastSnapshot = this.state.snapshots[this.state.snapshots.length - 1];
     const remainingSnapshots = this.state.snapshots.slice(0, -1);
@@ -330,17 +311,14 @@ export class ChatAgent extends Agent<Env, ChatState> {
       snapshots: remainingSnapshots,
       messages: [...this.state.messages, undoMsg]
     });
-    return Response.json({
-      success: true,
-      data: this.state
-    });
+    return Response.json({ success: true, data: this.state });
   }
-  private handleUpdateSettings(body: { customInstructions: string }): Response {
-    const { customInstructions } = body;
-    this.setState({
-      ...this.state,
-      customInstructions
-    });
+  private handleUpdateSettings(body: { customInstructions?: string; safetySettings?: SafetySettings }): Response {
+    const { customInstructions, safetySettings } = body;
+    const updates: Partial<ChatState> = {};
+    if (customInstructions !== undefined) updates.customInstructions = customInstructions;
+    if (safetySettings !== undefined) updates.safetySettings = safetySettings;
+    this.setState({ ...this.state, ...updates });
     return Response.json({
       success: true,
       data: this.state

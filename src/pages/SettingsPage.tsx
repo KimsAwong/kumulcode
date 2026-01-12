@@ -1,27 +1,56 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Cpu, Shield, Zap } from 'lucide-react';
+import { Save, Cpu, Shield, Zap, Lock } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Slider } from '@/components/ui/slider';
 import { toast } from 'sonner';
-import { MODELS } from '@/lib/chat';
+import { MODELS, chatService } from '@/lib/chat';
 export function SettingsPage() {
   const [defaultModel, setDefaultModel] = useState('google-ai-studio/gemini-2.5-flash');
   const [autoSave, setAutoSave] = useState(true);
   const [telemetry, setTelemetry] = useState(false);
+  // Safety Settings
+  const [strictMode, setStrictMode] = useState(true);
+  const [maxSteps, setMaxSteps] = useState(50);
+  const [allowExternal, setAllowExternal] = useState(false);
   useEffect(() => {
     const savedModel = localStorage.getItem('aether_default_model');
     if (savedModel) setDefaultModel(savedModel);
     const savedAutoSave = localStorage.getItem('aether_autosave');
     if (savedAutoSave) setAutoSave(savedAutoSave === 'true');
+    // Load current session settings if available
+    const loadSessionSettings = async () => {
+      try {
+        const response = await chatService.getMessages();
+        if (response.success && response.data?.safetySettings) {
+          setStrictMode(response.data.safetySettings.strictMode);
+          setMaxSteps(response.data.safetySettings.maxStepsPerSession);
+          setAllowExternal(response.data.safetySettings.allowExternalRequests);
+        }
+      } catch (e) {
+        console.error("Failed to load session settings", e);
+      }
+    };
+    loadSessionSettings();
   }, []);
-  const handleSave = () => {
+  const handleSave = async () => {
     localStorage.setItem('aether_default_model', defaultModel);
     localStorage.setItem('aether_autosave', String(autoSave));
-    toast.success('Settings saved successfully');
+    try {
+      // Update backend settings
+      await chatService.updateProjectSettings(undefined, {
+        strictMode,
+        maxStepsPerSession: maxSteps,
+        allowExternalRequests: allowExternal
+      });
+      toast.success('Settings saved successfully');
+    } catch (error) {
+      toast.error('Failed to save settings to session');
+    }
   };
   return (
     <AppLayout>
@@ -29,7 +58,7 @@ export function SettingsPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
           <p className="text-muted-foreground mt-2">
-            Manage your AI preferences and application configuration.
+            Manage your AI preferences, safety guardrails, and application configuration.
           </p>
         </div>
         <div className="grid gap-6">
@@ -65,6 +94,62 @@ export function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+          {/* Safety & Guardrails */}
+          <Card className="border-orange-500/20 bg-orange-500/5">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Lock className="w-5 h-5 text-orange-500" />
+                <CardTitle>Safety & Guardrails</CardTitle>
+              </div>
+              <CardDescription>
+                Configure constraints to prevent abuse, limit costs, and ensure secure code generation.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label className="text-base">Strict Mode</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Enforce strict scope limits and security validation on generated code.
+                  </p>
+                </div>
+                <Switch
+                  checked={strictMode}
+                  onCheckedChange={setStrictMode}
+                />
+              </div>
+              <div className="space-y-4">
+                <div className="flex justify-between">
+                  <Label className="text-base">Session Step Limit</Label>
+                  <span className="text-sm font-medium">{maxSteps} steps</span>
+                </div>
+                <Slider
+                  value={[maxSteps]}
+                  onValueChange={(vals) => setMaxSteps(vals[0])}
+                  min={10}
+                  max={200}
+                  step={10}
+                  className="py-4"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Limits the number of AI interactions per session to control costs and prevent infinite loops.
+                </p>
+              </div>
+              <div className="flex items-center justify-between pt-2">
+                <div className="space-y-0.5">
+                  <Label className="text-base">Allow External Requests</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Allow the AI to browse the web (Web Search tool). Disabled in Strict Mode by default.
+                  </p>
+                </div>
+                <Switch
+                  checked={allowExternal}
+                  onCheckedChange={setAllowExternal}
+                  disabled={strictMode} // Force disabled if strict mode is on, or handle logic differently
+                />
+              </div>
+            </CardContent>
+          </Card>
           {/* Editor Preferences */}
           <Card>
             <CardHeader>
@@ -84,9 +169,9 @@ export function SettingsPage() {
                     Automatically save session state locally.
                   </p>
                 </div>
-                <Switch 
-                  checked={autoSave} 
-                  onCheckedChange={setAutoSave} 
+                <Switch
+                  checked={autoSave}
+                  onCheckedChange={setAutoSave}
                 />
               </div>
             </CardContent>
@@ -110,10 +195,10 @@ export function SettingsPage() {
                     Help improve Aether by sending anonymous usage data.
                   </p>
                 </div>
-                <Switch 
-                  checked={telemetry} 
-                  onCheckedChange={setTelemetry} 
-                  disabled 
+                <Switch
+                  checked={telemetry}
+                  onCheckedChange={setTelemetry}
+                  disabled
                 />
               </div>
             </CardContent>

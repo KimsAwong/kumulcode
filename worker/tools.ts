@@ -1,4 +1,4 @@
-import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema } from './types';
+import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema, SafetySettings } from './types';
 import { mcpManager } from './mcp-client';
 import type { Env } from './core-utils';
 export type ToolResult = WeatherResult | { content: string } | ErrorResult | { schema: AppSchema };
@@ -128,6 +128,23 @@ export async function getToolDefinitions() {
   const mcpTools = await mcpManager.getToolDefinitions();
   return [...customTools, ...mcpTools];
 }
+// --- Security Validation ---
+function validateSecurity(content: string): string | null {
+  const suspiciousPatterns = [
+    { regex: /eval\s*\(/, message: "Usage of eval() is forbidden." },
+    { regex: /new\s+Function\s*\(/, message: "Usage of new Function() is forbidden." },
+    { regex: /document\.write\s*\(/, message: "Usage of document.write() is forbidden." },
+    { regex: /process\.env\.(?!NODE_ENV|PUBLIC_)\w+/, message: "Direct access to process.env secrets on client-side is unsafe." },
+    { regex: /['"]sk-[a-zA-Z0-9]{20,}['"]/, message: "Potential hardcoded API key detected." },
+    { regex: /['"]AKIA[0-9A-Z]{16}['"]/, message: "Potential AWS Access Key detected." }
+  ];
+  for (const pattern of suspiciousPatterns) {
+    if (pattern.regex.test(content)) {
+      return pattern.message;
+    }
+  }
+  return null;
+}
 // --- File System Helpers ---
 function getPathParts(path: string): string[] {
   return path.split('/').filter(p => p.length > 0);
@@ -135,12 +152,10 @@ function getPathParts(path: string): string[] {
 function findItemByPath(files: Record<string, FileSystemItem>, path: string): FileSystemItem | null {
   const parts = getPathParts(path);
   let currentParentId: string | null = 'root';
-  // If root doesn't exist, we assume virtual root
   if (!files['root']) return null;
   let currentItem: FileSystemItem | null = files['root'];
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
-    // Find child with this name and currentParentId
     const child = Object.values(files).find(
       f => f.parentId === currentParentId && f.name === part
     );
@@ -155,10 +170,8 @@ function generateId(): string {
 }
 function ensureDirectoryExists(files: Record<string, FileSystemItem>, path: string): string {
   const parts = getPathParts(path);
-  // Remove filename
-  parts.pop();
+  parts.pop(); // Remove filename
   let currentParentId: string | null = 'root';
-  // Ensure root exists
   if (!files['root']) {
     files['root'] = { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true };
   }
@@ -231,19 +244,16 @@ const createSearchUrl = (query: string, apiKey: string, numResults: number) => {
 };
 const formatSearchResults = (data: SerpApiResponse, query: string, numResults: number): string => {
   const results: string[] = [];
-  // Knowledge graph
   if (data.knowledge_graph?.title && data.knowledge_graph.description) {
     results.push(`**${data.knowledge_graph.title}**\n${data.knowledge_graph.description}`);
     if (data.knowledge_graph.source?.link) results.push(`Source: ${data.knowledge_graph.source.link}`);
   }
-  // Answer box
   if (data.answer_box) {
     const { answer, snippet, title, link } = data.answer_box;
     if (answer) results.push(`**Answer**: ${answer}`);
     else if (snippet) results.push(`**${title || 'Answer'}**: ${snippet}`);
     if (link) results.push(`Source: ${link}`);
   }
-  // Organic results
   if (data.organic_results?.length) {
     results.push('\n**Search Results:**');
     data.organic_results.slice(0, numResults).forEach((result, index) => {
@@ -282,7 +292,7 @@ const extractTextFromHtml = (html: string): string => html
   .trim();
 async function fetchWebContent(url: string): Promise<string> {
   try {
-    new URL(url); // Validate
+    new URL(url);
     const response = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WebBot/1.0)' },
       signal: AbortSignal.timeout(10000)
@@ -298,7 +308,6 @@ async function fetchWebContent(url: string): Promise<string> {
     throw new Error(`Failed to fetch: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
-// --- Helper to reconstruct path for search ---
 function getFullPath(files: Record<string, FileSystemItem>, itemId: string): string {
   const item = files[itemId];
   if (!item) return '';
@@ -310,7 +319,12 @@ function getFullPath(files: Record<string, FileSystemItem>, itemId: string): str
 export async function executeTool(
   name: string,
   args: Record<string, unknown>,
-  context?: { files: Record<string, FileSystemItem>, schema?: AppSchema, env?: Env }
+  context?: {
+    files: Record<string, FileSystemItem>,
+    schema?: AppSchema,
+    env?: Env,
+    safetySettings?: SafetySettings
+  }
 ): Promise<ToolResult> {
   try {
     switch (name) {
@@ -323,6 +337,9 @@ export async function executeTool(
         };
       case 'web_search': {
         const { query, url, num_results = 5 } = args;
+        if (context?.safetySettings?.strictMode && !context.safetySettings.allowExternalRequests) {
+          return { error: 'External web requests are disabled in Strict Mode.' };
+        }
         if (typeof url === 'string') {
           const content = await fetchWebContent(url);
           return { content };
@@ -354,9 +371,15 @@ export async function executeTool(
         }
         if (action === 'write') {
           if (typeof content !== 'string') return { error: 'Content is required for write' };
+          // SECURITY CHECK
+          if (context.safetySettings?.strictMode) {
+            const securityError = validateSecurity(content);
+            if (securityError) {
+              return { error: `Security Violation: ${securityError}` };
+            }
+          }
           const parentId = ensureDirectoryExists(context.files, path);
           const filename = getPathParts(path).pop()!;
-          // Check if file exists to update, or create new
           const existing = Object.values(context.files).find(
             f => f.parentId === parentId && f.name === filename
           );
@@ -379,7 +402,6 @@ export async function executeTool(
         if (action === 'delete') {
           const item = findItemByPath(context.files, path);
           if (!item) return { error: `File not found: ${path}` };
-          // Simple delete (orphans children if folder - in real app we'd recurse)
           delete context.files[item.id];
           return { content: `Deleted: ${path}` };
         }

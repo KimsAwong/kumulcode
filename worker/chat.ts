@@ -1,8 +1,23 @@
 import OpenAI from 'openai';
-import type { Message, ToolCall, FileSystemItem, AppSchema } from './types';
+import type { Message, ToolCall, FileSystemItem, AppSchema, SafetySettings } from './types';
 import { getToolDefinitions, executeTool } from './tools';
 import type { ChatCompletionMessageParam, ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
 import type { Env } from './core-utils';
+const GUARDRAILS_PROMPT = `
+GUARDRAILS & SECURITY PROTOCOL (STRICT MODE ACTIVE):
+1. **Scope Limitation**: You are an App Architect. You MUST REFUSE requests unrelated to software development (e.g., "write a poem", "explain quantum physics", "hack this website").
+   - Response for out-of-scope: "I am designed only to build and architect software applications. I cannot assist with that request."
+2. **Security Constraints**:
+   - NEVER generate code that accesses sensitive system files or environment variables (e.g., process.env.SECRET) on the client side.
+   - NEVER generate code that uses 'eval()', 'new Function()', or 'document.write()'.
+   - NEVER generate hardcoded API keys or credentials. Use placeholder strings (e.g., "YOUR_API_KEY") and instruct the user to use environment variables.
+3. **Abuse Prevention**:
+   - If a user asks to generate malicious code (phishing, keyloggers, exploits), REFUSE immediately and terminate the response.
+   - Do not create infinite loops or overly complex recursive functions without exit conditions.
+4. **Operational Limits**:
+   - Do not create more than 5 files in a single turn unless explicitly asked to scaffold a full project.
+   - Keep file sizes reasonable (under 500 lines). Refactor into smaller components if needed.
+`;
 /**
  * ChatHandler - Handles all chat-related operations
  */
@@ -26,18 +41,17 @@ export class ChatHandler {
     env: Env,
     appSchema?: AppSchema,
     customInstructions?: string,
+    safetySettings?: SafetySettings,
     onChunk?: (chunk: string) => void
   ): Promise<{
     content: string;
     toolCalls?: ToolCall[];
     newSchema?: AppSchema;
   }> {
-    const messages = this.buildConversationMessages(message, conversationHistory, appSchema, customInstructions);
+    const messages = this.buildConversationMessages(message, conversationHistory, appSchema, customInstructions, safetySettings);
     const toolDefinitions = await getToolDefinitions();
-    // We need to track if schema changes during execution
     let currentSchema = appSchema;
     if (onChunk) {
-      // Use streaming with callback
       const stream = await this.client.chat.completions.create({
         model: this.model,
         messages,
@@ -46,9 +60,8 @@ export class ChatHandler {
         max_completion_tokens: 16000,
         stream: true,
       });
-      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, onChunk);
+      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, onChunk);
     }
-    // Non-streaming response
     const completion = await this.client.chat.completions.create({
       model: this.model,
       messages,
@@ -57,7 +70,7 @@ export class ChatHandler {
       max_tokens: 16000,
       stream: false
     });
-    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions);
+    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings);
   }
   private async handleStreamResponse(
     stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>,
@@ -67,6 +80,7 @@ export class ChatHandler {
     env: Env,
     appSchema: AppSchema | undefined,
     customInstructions: string | undefined,
+    safetySettings: SafetySettings | undefined,
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
@@ -79,7 +93,6 @@ export class ChatHandler {
           fullContent += delta.content;
           onChunk(delta.content);
         }
-        // Accumulate tool calls from streaming chunks
         if (delta?.tool_calls) {
           for (let i = 0; i < delta.tool_calls.length; i++) {
             const deltaToolCall = delta.tool_calls[i];
@@ -111,9 +124,9 @@ export class ChatHandler {
       throw new Error('Stream processing failed');
     }
     if (accumulatedToolCalls.length > 0) {
-      const { executedTools, newSchema } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema);
+      const { executedTools, newSchema } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema, safetySettings);
       if (newSchema) finalSchema = newSchema;
-      const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools, finalSchema, customInstructions);
+      const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools, finalSchema, customInstructions, safetySettings);
       return { content: finalResponse, toolCalls: executedTools, newSchema: finalSchema };
     }
     return { content: fullContent, newSchema: finalSchema };
@@ -125,7 +138,8 @@ export class ChatHandler {
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
     appSchema: AppSchema | undefined,
-    customInstructions?: string
+    customInstructions?: string,
+    safetySettings?: SafetySettings
   ) {
     const responseMessage = completion.choices[0]?.message;
     if (!responseMessage) {
@@ -136,25 +150,24 @@ export class ChatHandler {
         content: responseMessage.content || 'I apologize, but I encountered an issue.'
       };
     }
-    const { executedTools, newSchema } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema);
+    const { executedTools, newSchema } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema, safetySettings);
     const finalResponse = await this.generateToolResponse(
       message,
       conversationHistory,
       responseMessage.tool_calls,
       executedTools,
       newSchema || appSchema,
-      customInstructions
+      customInstructions,
+      safetySettings
     );
     return { content: finalResponse, toolCalls: executedTools, newSchema: newSchema || appSchema };
   }
-  /**
-   * Execute all tool calls from OpenAI response
-   */
   private async executeToolCalls(
     openAiToolCalls: ChatCompletionMessageToolCall[],
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
-    appSchema: AppSchema | undefined
+    appSchema: AppSchema | undefined,
+    safetySettings?: SafetySettings
   ): Promise<{ executedTools: ToolCall[], newSchema?: AppSchema }> {
     let currentSchema = appSchema;
     const executedTools = await Promise.all(
@@ -164,9 +177,13 @@ export class ChatHandler {
             throw new Error(`Unsupported tool type: ${tc.type}`);
           }
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
-          // Pass the file system context, env, and schema to the tool execution
-          const result = await executeTool(tc.function.name, args, { files: fileSystem, env, schema: currentSchema });
-          // If the tool updated the schema, capture it
+          // Pass safety settings to tool execution
+          const result = await executeTool(tc.function.name, args, {
+            files: fileSystem,
+            env,
+            schema: currentSchema,
+            safetySettings
+          });
           if (result && 'schema' in result) {
             currentSchema = (result as { schema: AppSchema }).schema;
           }
@@ -189,25 +206,21 @@ export class ChatHandler {
     );
     return { executedTools, newSchema: currentSchema };
   }
-  /**
-   * Generate final response after tool execution
-   */
   private async generateToolResponse(
     userMessage: string,
     history: Message[],
     openAiToolCalls: ChatCompletionMessageToolCall[],
     toolResults: ToolCall[],
     appSchema?: AppSchema,
-    customInstructions?: string
+    customInstructions?: string,
+    safetySettings?: SafetySettings
   ): Promise<string> {
-    const messages = this.buildConversationMessages(userMessage, history, appSchema, customInstructions);
-    // Add the assistant's tool call message
+    const messages = this.buildConversationMessages(userMessage, history, appSchema, customInstructions, safetySettings);
     messages.push({
       role: 'assistant',
       content: null,
       tool_calls: openAiToolCalls
     });
-    // Add the tool results
     toolResults.forEach((result, index) => {
       const toolCallId = openAiToolCalls[index]?.id || result.id;
       messages.push({
@@ -223,14 +236,12 @@ export class ChatHandler {
     });
     return followUpCompletion.choices[0]?.message?.content || 'Tool results processed successfully.';
   }
-  /**
-   * Build conversation messages for OpenAI API
-   */
   private buildConversationMessages(
     userMessage: string,
     history: Message[],
     appSchema?: AppSchema,
-    customInstructions?: string
+    customInstructions?: string,
+    safetySettings?: SafetySettings
   ): ChatCompletionMessageParam[] {
     const schemaContext = appSchema
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
@@ -238,10 +249,12 @@ export class ChatHandler {
     const customInstructionsContext = customInstructions
       ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
       : '';
+    const guardrailsContext = safetySettings?.strictMode ? GUARDRAILS_PROMPT : '';
     const systemMessage: ChatCompletionMessageParam = {
       role: 'system',
       content: `You are Aether, an expert Full-Stack AI Architect and Product Consultant.
 Your goal is to build, modify, and deploy web applications based on user requests.
+${guardrailsContext}
 ${customInstructionsContext}
 REQUIREMENT REFINEMENT (CONSULTANT MODE):
 1. **Analyze Intent First**: Before writing any code, analyze the user's request for ambiguity.
@@ -334,7 +347,6 @@ CURRENT ENVIRONMENT:
 - Zod + React Hook Form
 `
     };
-    // Fix: Explicitly type historyMessages as an array of ChatCompletionMessageParam
     const historyMessages: ChatCompletionMessageParam[] = history.slice(-10).map(m => {
       if (m.role === 'user') {
         return { role: 'user', content: m.content || '' };
