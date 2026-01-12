@@ -25,6 +25,11 @@ export interface ToolCall {
   arguments: Record<string, unknown>;
   result?: unknown;
 }
+export interface ClarificationArgs {
+  question: string;
+  options?: string[];
+  multiselect?: boolean;
+}
 export type FileType = 'file' | 'folder';
 export interface FileSystemItem {
   id: string;

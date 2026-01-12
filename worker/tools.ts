@@ -102,6 +102,26 @@ const customTools = [
         required: ['query']
       }
     }
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'ask_clarification',
+      description: 'Ask the user for clarification when requirements are vague or ambiguous. Do not guess. Use this to request specific details or preferences.',
+      parameters: {
+        type: 'object',
+        properties: {
+          question: { type: 'string', description: 'The question to ask the user.' },
+          options: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'List of options for multiple choice answers (optional).'
+          },
+          multiselect: { type: 'boolean', description: 'Allow selecting multiple options (optional).' }
+        },
+        required: ['question']
+      }
+    }
   }
 ];
 export async function getToolDefinitions() {
@@ -420,6 +440,10 @@ export async function executeTool(
           return { content: `No matches found for "${query}"` };
         }
         return { content: `Found "${query}" in the following files:\n${matches.join('\n')}` };
+      }
+      case 'ask_clarification': {
+        const q = args.question as string;
+        return { content: `Asked user: "${q}"` };
       }
       default: {
         const content = await mcpManager.executeTool(name, args);

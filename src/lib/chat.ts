@@ -240,11 +240,15 @@ export const renderToolCall = (toolCall: ToolCall): string => {
     if (args.action === 'write') return `📝 Created ${args.path}`;
     if (args.action === 'read') return `📖 Read ${args.path}`;
     if (args.action === 'list') return `📂 Listed files`;
-    if (args.action === 'delete') return `��️ Deleted ${args.path}`;
+    if (args.action === 'delete') return `🗑️ Deleted ${args.path}`;
   }
   if (toolCall.name === 'get_weather') {
     const weather = result as WeatherResult;
     return `️ Weather in ${weather.location}: ${weather.temperature}C, ${weather.condition}`;
+  }
+  if (toolCall.name === 'ask_clarification') {
+    const args = toolCall.arguments as { question: string };
+    return `❓ Clarification: ${args.question}`;
   }
   if ('content' in result) return `🔧 ${toolCall.name}: Executed`;
   return `🔧 ${toolCall.name}: Done`;
