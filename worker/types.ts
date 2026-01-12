@@ -84,6 +84,11 @@ export interface AppSchema {
   };
   features: SchemaFeature[];
 }
+export interface Snapshot {
+  files: Record<string, FileSystemItem>;
+  appSchema?: AppSchema;
+  timestamp: number;
+}
 export interface ChatState {
   messages: Message[];
   sessionId: string;
@@ -92,6 +97,7 @@ export interface ChatState {
   streamingMessage?: string;
   files: Record<string, FileSystemItem>;
   appSchema?: AppSchema;
+  snapshots: Snapshot[];
 }
 export interface SessionInfo {
   id: string;

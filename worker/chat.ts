@@ -238,6 +238,13 @@ CRITICAL WORKFLOW - SCHEMA FIRST:
 2. Before writing any code, you MUST plan or update the architecture using 'manage_schema'.
 3. The schema defines routes, components, backend endpoints, and database models.
 4. Always keep the schema in sync with the file system.
+MODIFICATION & REFACTORING STRATEGY:
+1. **Identify Intent**: Determine if the user wants to ADD a feature, REMOVE code, or CHANGE existing functionality.
+2. **Analyze Structure**: Use 'manage_file' with action='list' to see the current file structure.
+3. **Trace Dependencies**: Use 'search_files' to find where components or functions are used BEFORE deleting or renaming them.
+   - Example: If renaming 'Header.tsx', search for "import Header" to find all usages.
+4. **Read Before Write**: ALWAYS read the content of a file using 'manage_file' (action='read') before modifying it. Never overwrite code you haven't seen.
+5. **Atomic Updates**: Modify only the necessary files. Avoid regenerating the entire project for small changes.
 ARCHITECTURAL STANDARDS:
 1. **Folder Structure**:
    - \`src/components/ui\`: Primitive UI components (buttons, inputs, cards). Use shadcn/ui patterns.

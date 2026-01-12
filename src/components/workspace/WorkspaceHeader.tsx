@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Download, Pencil, Check, Loader2, Save } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@/lib/utils';
+import { chatService } from '@/lib/chat';
+import { useVirtualFS } from '@/lib/virtual-fs';
+import { toast } from 'sonner';
 interface WorkspaceHeaderProps {
   title: string;
   onRename: (newTitle: string) => Promise<void>;
@@ -15,6 +18,9 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
   const [isEditing, setIsEditing] = useState(false);
   const [tempTitle, setTempTitle] = useState(title);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
+  const setFiles = useVirtualFS(s => s.setFiles);
+  const setSchema = useVirtualFS(s => s.setSchema);
   useEffect(() => {
     setTempTitle(title);
   }, [title]);
@@ -44,11 +50,31 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
       setTempTitle(title);
     }
   };
+  const handleUndo = async () => {
+    if (isUndoing) return;
+    if (!confirm('Are you sure you want to undo the last AI action? This will revert files to the previous state.')) return;
+    setIsUndoing(true);
+    try {
+      const response = await chatService.undo();
+      if (response.success && response.data) {
+        if (response.data.files) setFiles(response.data.files);
+        if (response.data.appSchema) setSchema(response.data.appSchema);
+        toast.success('Undone last action');
+      } else {
+        toast.error('Failed to undo: ' + (response.error || 'Unknown error'));
+      }
+    } catch (error) {
+      console.error('Failed to undo:', error);
+      toast.error('Failed to undo');
+    } finally {
+      setIsUndoing(false);
+    }
+  };
   return (
     <header className="h-14 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex items-center justify-between px-4 z-50">
       <div className="flex items-center gap-4 min-w-0">
-        <Link 
-          to="/" 
+        <Link
+          to="/"
           className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
           title="Back to Dashboard"
         >
@@ -67,10 +93,10 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
                 onBlur={() => handleRenameSubmit()}
                 disabled={isRenaming}
               />
-              <Button 
-                size="icon" 
-                variant="ghost" 
-                className="h-8 w-8" 
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8"
                 onClick={() => handleRenameSubmit()}
                 disabled={isRenaming}
               >
@@ -78,7 +104,7 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
               </Button>
             </div>
           ) : (
-            <div 
+            <div
               className="group flex items-center gap-2 cursor-pointer hover:bg-accent/50 px-2 py-1 rounded-md transition-colors min-w-0"
               onClick={() => setIsEditing(true)}
             >
@@ -97,18 +123,30 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <Button 
-          variant="outline" 
-          size="sm" 
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-2 text-muted-foreground hover:text-foreground"
+          onClick={handleUndo}
+          disabled={isUndoing}
+          title="Undo last AI action"
+        >
+          {isUndoing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+          <span className="hidden sm:inline text-xs">Undo</span>
+        </Button>
+        <div className="h-4 w-px bg-border mx-1" />
+        <Button
+          variant="outline"
+          size="sm"
           className="h-8 gap-2 hidden sm:flex"
           onClick={onDownload}
         >
           <Download className="w-3.5 h-3.5" />
           <span className="text-xs">Export</span>
         </Button>
-        <Button 
-          variant="ghost" 
-          size="icon" 
+        <Button
+          variant="ghost"
+          size="icon"
           className="h-8 w-8 sm:hidden"
           onClick={onDownload}
           title="Export Project"

@@ -1,6 +1,6 @@
 import { Agent } from 'agents';
 import type { Env } from './core-utils';
-import type { ChatState, FileSystemItem, AppSchema } from './types';
+import type { ChatState, FileSystemItem, AppSchema, Snapshot } from './types';
 import { ChatHandler } from './chat';
 import { API_RESPONSES } from './config';
 import { createMessage, createStreamResponse, createEncoder } from './utils';
@@ -26,7 +26,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
       backend: { endpoints: [] },
       database: { models: [] },
       features: []
-    }
+    },
+    snapshots: []
   };
   /**
    * Initialize chat handler when agent starts
@@ -52,6 +53,13 @@ export class ChatAgent extends Agent<Env, ChatState> {
       this.setState({
         ...this.state,
         appSchema: this.initialState.appSchema
+      });
+    }
+    // Ensure snapshots array exists
+    if (!this.state.snapshots) {
+      this.setState({
+        ...this.state,
+        snapshots: []
       });
     }
     console.log(`ChatAgent ${this.name} initialized with session ${this.state.sessionId}`);
@@ -80,6 +88,9 @@ export class ChatAgent extends Agent<Env, ChatState> {
       }
       if (method === 'POST' && url.pathname === '/setup') {
         return this.handleSetupSession(await request.json());
+      }
+      if (method === 'POST' && url.pathname === '/undo') {
+        return this.handleUndo();
       }
       return Response.json({
         success: false,
@@ -111,11 +122,20 @@ export class ChatAgent extends Agent<Env, ChatState> {
       this.setState({ ...this.state, model });
       this.chatHandler?.updateModel(model);
     }
+    // Create a snapshot before processing
+    const snapshot: Snapshot = {
+      files: JSON.parse(JSON.stringify(this.state.files)),
+      appSchema: this.state.appSchema ? JSON.parse(JSON.stringify(this.state.appSchema)) : undefined,
+      timestamp: Date.now()
+    };
+    // Keep only last 10 snapshots
+    const newSnapshots = [...this.state.snapshots, snapshot].slice(-10);
     const userMessage = createMessage('user', message.trim());
     this.setState({
       ...this.state,
       messages: [...this.state.messages, userMessage],
-      isProcessing: true
+      isProcessing: true,
+      snapshots: newSnapshots
     });
     try {
       if (!this.chatHandler) {
@@ -123,8 +143,6 @@ export class ChatAgent extends Agent<Env, ChatState> {
       }
       // Create working copies
       const workingFiles = JSON.parse(JSON.stringify(this.state.files));
-      // We pass the schema by value (copy) implicitly if we don't mutate it in place,
-      // but tools might return a new schema object.
       const currentSchema = this.state.appSchema;
       if (stream) {
         const { readable, writable } = new TransformStream();
@@ -267,7 +285,6 @@ export class ChatAgent extends Agent<Env, ChatState> {
       }, { status: 400 });
     }
     // Merge template files with existing files (or overwrite)
-    // We keep 'root' from existing if it exists, but template provides its own root usually
     const newFiles = { ...this.state.files, ...template.files };
     // Add a system message indicating template setup
     const systemMsg = createMessage('system', `Project initialized with template: ${template.name}`);
@@ -276,6 +293,28 @@ export class ChatAgent extends Agent<Env, ChatState> {
       files: newFiles,
       appSchema: template.schema,
       messages: [...this.state.messages, systemMsg]
+    });
+    return Response.json({
+      success: true,
+      data: this.state
+    });
+  }
+  private handleUndo(): Response {
+    if (this.state.snapshots.length === 0) {
+      return Response.json({
+        success: false,
+        error: 'No snapshots available to undo'
+      }, { status: 400 });
+    }
+    const lastSnapshot = this.state.snapshots[this.state.snapshots.length - 1];
+    const remainingSnapshots = this.state.snapshots.slice(0, -1);
+    const undoMsg = createMessage('system', 'Undo successful. Reverted to previous state.');
+    this.setState({
+      ...this.state,
+      files: lastSnapshot.files,
+      appSchema: lastSnapshot.appSchema,
+      snapshots: remainingSnapshots,
+      messages: [...this.state.messages, undoMsg]
     });
     return Response.json({
       success: true,

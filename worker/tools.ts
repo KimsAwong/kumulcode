@@ -85,6 +85,23 @@ const customTools = [
         required: ['action']
       }
     }
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'search_files',
+      description: 'Search for a string pattern across all files in the project. Useful for finding dependencies, imports, or specific code usage before refactoring.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: {
+            type: 'string',
+            description: 'The string or pattern to search for.'
+          }
+        },
+        required: ['query']
+      }
+    }
   }
 ];
 export async function getToolDefinitions() {
@@ -218,7 +235,7 @@ const formatSearchResults = (data: SerpApiResponse, query: string, numResults: n
       }
     });
   }
-  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}` 
+  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}`
     : `No results found for "${query}".`;
 };
 async function performWebSearch(query: string, apiKey: string, numResults = 5): Promise<string> {
@@ -255,11 +272,19 @@ async function fetchWebContent(url: string): Promise<string> {
     if (!contentType.includes('text/')) throw new Error('Unsupported content type');
     const html = await response.text();
     const text = extractTextFromHtml(html);
-    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}` 
+    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}`
       : `No readable content found at ${url}`;
   } catch (error) {
     throw new Error(`Failed to fetch: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
+}
+// --- Helper to reconstruct path for search ---
+function getFullPath(files: Record<string, FileSystemItem>, itemId: string): string {
+  const item = files[itemId];
+  if (!item) return '';
+  if (item.parentId === 'root' || !item.parentId) return item.name;
+  const parentPath = getFullPath(files, item.parentId);
+  return parentPath ? `${parentPath}/${item.name}` : item.name;
 }
 // --- Main Execution ---
 export async function executeTool(
@@ -347,22 +372,15 @@ export async function executeTool(
         const action = args.action as string;
         const newSchema = args.schema as AppSchema;
         if (action === 'read') {
-          return { 
-            content: context.schema 
-              ? JSON.stringify(context.schema, null, 2) 
-              : 'No schema defined yet.' 
+          return {
+            content: context.schema
+              ? JSON.stringify(context.schema, null, 2)
+              : 'No schema defined yet.'
           };
         }
         if (action === 'replace') {
           if (!newSchema) return { error: 'Schema object required for replace' };
-          // We mutate the context schema object directly if it exists, or we need a way to set it.
-          // Since context.schema is a reference passed from agent, we can't reassign the variable itself to affect the caller
-          // unless the caller passed a mutable container.
-          // However, in agent.ts we pass `workingSchema` which is an object.
-          // But `workingSchema` might be undefined initially.
-          // The caller (agent.ts) needs to handle the return value or we need to mutate a container.
-          // Let's return the new schema in the result and let the agent handle it.
-          return { 
+          return {
             content: 'Schema replaced successfully',
             schema: newSchema
           };
@@ -384,6 +402,24 @@ export async function executeTool(
           };
         }
         return { error: `Unknown action: ${action}` };
+      }
+      case 'search_files': {
+        if (!context || !context.files) {
+          return { error: 'File system context not available' };
+        }
+        const query = args.query as string;
+        if (!query) return { error: 'Query is required' };
+        const matches: string[] = [];
+        Object.values(context.files).forEach(file => {
+          if (file.type === 'file' && file.content && file.content.includes(query)) {
+            const fullPath = getFullPath(context.files, file.id);
+            matches.push(fullPath);
+          }
+        });
+        if (matches.length === 0) {
+          return { content: `No matches found for "${query}"` };
+        }
+        return { content: `Found "${query}" in the following files:\n${matches.join('\n')}` };
       }
       default: {
         const content = await mcpManager.executeTool(name, args);
