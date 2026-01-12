@@ -1,25 +1,33 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import Editor, { DiffEditor, OnMount } from '@monaco-editor/react';
 import { useTheme } from '@/hooks/use-theme';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Wand2, Copy, Check, Code2, GitCompare } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 interface CodeEditorProps {
   code: string;
   originalCode?: string;
   language?: string;
+  filename: string;
   onChange?: (value: string | undefined) => void;
   readOnly?: boolean;
-  viewMode?: 'code' | 'diff';
 }
 export function CodeEditor({
   code,
   originalCode = '',
   language = 'typescript',
+  filename,
   onChange,
   readOnly = false,
-  viewMode = 'code'
 }: CodeEditorProps) {
   const { isDark } = useTheme();
+  const [viewMode, setViewMode] = useState<'code' | 'diff'>('code');
+  const [isCopied, setIsCopied] = useState(false);
+  const editorRef = useRef<any>(null);
   const handleEditorDidMount: OnMount = (editor, monaco) => {
+    editorRef.current = editor;
     // Configure editor settings
     editor.updateOptions({
       minimap: { enabled: false },
@@ -36,56 +44,110 @@ export function CodeEditor({
       formatOnType: true,
     });
   };
-  if (viewMode === 'diff') {
-    return (
-      <div className="h-full w-full relative group">
-        <DiffEditor
-          height="100%"
-          language={language}
-          original={originalCode}
-          modified={code}
-          theme={isDark ? 'vs-dark' : 'light'}
-          options={{
-            readOnly: true, // Diff view is usually read-only for comparison
-            renderSideBySide: true,
-            minimap: { enabled: false },
-            scrollBeyondLastLine: false,
-            fontSize: 14,
-            fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-          }}
-          loading={
-            <div className="flex items-center justify-center h-full text-muted-foreground gap-2">
-              <Loader2 className="w-5 h-5 animate-spin" />
-              <span>Loading diff...</span>
-            </div>
-          }
-        />
-      </div>
-    );
-  }
+  const handleFormat = () => {
+    if (editorRef.current) {
+      editorRef.current.getAction('editor.action.formatDocument').run();
+      toast.success('Document formatted');
+    }
+  };
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(code);
+    setIsCopied(true);
+    toast.success('Code copied to clipboard');
+    setTimeout(() => setIsCopied(false), 2000);
+  };
   return (
-    <div className="h-full w-full relative group">
-      <Editor
-        height="100%"
-        defaultLanguage="typescript"
-        language={language}
-        value={code}
-        theme={isDark ? 'vs-dark' : 'light'}
-        onChange={onChange}
-        onMount={handleEditorDidMount}
-        options={{
-          readOnly,
-          automaticLayout: true,
-          tabSize: 2,
-          wordWrap: 'on',
-        }}
-        loading={
-          <div className="flex items-center justify-center h-full text-muted-foreground gap-2">
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span>Loading editor...</span>
-          </div>
-        }
-      />
+    <div className="h-full flex flex-col bg-[#1e1e1e]">
+      {/* Editor Toolbar */}
+      <div className="px-4 py-2 border-b border-white/10 bg-[#1e1e1e] flex items-center justify-between gap-2 text-sm text-muted-foreground shrink-0">
+        <div className="flex items-center gap-2">
+          <Code2 className="w-4 h-4 text-blue-400" />
+          <span className="text-gray-200 font-medium">{filename}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <ToggleGroup 
+            type="single" 
+            value={viewMode} 
+            onValueChange={(v) => v && setViewMode(v as 'code' | 'diff')} 
+            className="h-7 border border-white/10 rounded-md overflow-hidden"
+          >
+            <ToggleGroupItem value="code" size="sm" className="h-7 px-2 text-xs data-[state=on]:bg-blue-600 data-[state=on]:text-white hover:bg-white/5">
+              <Code2 className="w-3.5 h-3.5 mr-1" /> Code
+            </ToggleGroupItem>
+            <ToggleGroupItem value="diff" size="sm" className="h-7 px-2 text-xs data-[state=on]:bg-blue-600 data-[state=on]:text-white hover:bg-white/5">
+              <GitCompare className="w-3.5 h-3.5 mr-1" /> Diff
+            </ToggleGroupItem>
+          </ToggleGroup>
+          <div className="h-4 w-px bg-white/10 mx-1" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 hover:bg-white/10 text-muted-foreground hover:text-white"
+            onClick={handleFormat}
+            title="Format Document"
+            disabled={readOnly || viewMode === 'diff'}
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 hover:bg-white/10 text-muted-foreground hover:text-white"
+            onClick={handleCopyCode}
+            title="Copy Code"
+          >
+            {isCopied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
+          </Button>
+        </div>
+      </div>
+      {/* Editor Area */}
+      <div className="flex-1 relative group overflow-hidden">
+        {viewMode === 'diff' ? (
+          <DiffEditor
+            height="100%"
+            language={language}
+            original={originalCode}
+            modified={code}
+            theme={isDark ? 'vs-dark' : 'light'}
+            options={{
+              readOnly: true,
+              renderSideBySide: true,
+              minimap: { enabled: false },
+              scrollBeyondLastLine: false,
+              fontSize: 14,
+              fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+            }}
+            loading={
+              <div className="flex items-center justify-center h-full text-muted-foreground gap-2">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>Loading diff...</span>
+              </div>
+            }
+          />
+        ) : (
+          <Editor
+            height="100%"
+            defaultLanguage="typescript"
+            language={language}
+            value={code}
+            theme={isDark ? 'vs-dark' : 'light'}
+            onChange={onChange}
+            onMount={handleEditorDidMount}
+            options={{
+              readOnly,
+              automaticLayout: true,
+              tabSize: 2,
+              wordWrap: 'on',
+            }}
+            loading={
+              <div className="flex items-center justify-center h-full text-muted-foreground gap-2">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>Loading editor...</span>
+              </div>
+            }
+          />
+        )}
+      </div>
     </div>
   );
 }

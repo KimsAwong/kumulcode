@@ -1,6 +1,6 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Loader2, Save, Map, Copy, Check, GitCompare, ExternalLink } from 'lucide-react';
+import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileExplorer } from './FileExplorer';
 import { CodeEditor } from './CodeEditor';
@@ -21,7 +21,7 @@ import { useDebounce } from 'react-use';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { LogCapture } from './LogCapture';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { motion } from 'framer-motion';
 // Custom refresh button component that uses Sandpack context
 const RefreshButton = () => {
   const { sandpack } = useSandpack();
@@ -48,8 +48,10 @@ export function PreviewPanel() {
   const [key, setKey] = useState(0); // Force remount on hard refresh
   const [isSyncing, setIsSyncing] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
-  const [isCopied, setIsCopied] = useState(false);
-  const [viewMode, setViewMode] = useState<'code' | 'diff'>('code');
+  const [activeTab, setActiveTab] = useState('preview');
+  // Responsive Preview State
+  const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
+  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
   // Transform VFS to Sandpack format
   const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
   const dependencies = useMemo(() => getDependencies(files), [files]);
@@ -68,15 +70,6 @@ export function PreviewPanel() {
   const handleFileChange = (value: string | undefined) => {
     if (selectedFileId && value !== undefined) {
       updateFileContent(selectedFileId, value);
-    }
-  };
-  // Handle copy code
-  const handleCopyCode = () => {
-    if (selectedFile?.content) {
-      navigator.clipboard.writeText(selectedFile.content);
-      setIsCopied(true);
-      toast.success('Code copied to clipboard');
-      setTimeout(() => setIsCopied(false), 2000);
     }
   };
   // Get original code for diff view
@@ -107,10 +100,27 @@ export function PreviewPanel() {
   const handleOpenExternal = () => {
     toast.info("Deploy your project to view it in a new window.");
   };
+  const toggleOrientation = () => {
+    setOrientation(prev => prev === 'portrait' ? 'landscape' : 'portrait');
+  };
+  // Calculate dimensions for the preview container
+  const getPreviewDimensions = () => {
+    if (viewport === 'desktop') return { width: '100%', height: '100%' };
+    if (viewport === 'tablet') {
+      return orientation === 'portrait' 
+        ? { width: 768, height: 1024 } 
+        : { width: 1024, height: 768 };
+    }
+    // Mobile
+    return orientation === 'portrait' 
+      ? { width: 375, height: 667 } 
+      : { width: 667, height: 375 };
+  };
+  const dimensions = getPreviewDimensions();
   return (
     <div className="h-full flex flex-col bg-background">
-      <Tabs defaultValue="preview" className="flex-1 flex flex-col h-full">
-        <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/20">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col h-full">
+        <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/20 shrink-0">
           <TabsList className="h-8">
             <TabsTrigger value="preview" className="text-xs px-3 h-7 data-[state=active]:bg-background">
               <Eye className="w-3.5 h-3.5 mr-1.5" />
@@ -132,44 +142,82 @@ export function PreviewPanel() {
                 Saving...
               </div>
             )}
-            <div className="flex items-center bg-background border rounded-md p-0.5">
-              <Button variant="ghost" size="icon" className="h-6 w-6 rounded-sm">
-                <Monitor className="w-3.5 h-3.5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-6 w-6 rounded-sm text-muted-foreground">
-                <Smartphone className="w-3.5 h-3.5" />
-              </Button>
-            </div>
-            <Button
-                variant="ghost"
-                size="icon"
-                className={cn("h-7 w-7 rounded-sm", showConsole && "bg-accent text-accent-foreground")}
-                onClick={() => setShowConsole(!showConsole)}
-                title="Toggle Console"
-            >
-                <Terminal className="w-3.5 h-3.5" />
-            </Button>
-            <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 rounded-sm"
-                onClick={handleOpenExternal}
-                title="Open in New Window"
-            >
-                <ExternalLink className="w-3.5 h-3.5" />
-            </Button>
-            <div className="h-4 w-px bg-border mx-1" />
-            <Button
-              size="sm"
-              className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
-              onClick={() => setKey(k => k + 1)}
-            >
-              <Play className="w-3 h-3 fill-current" />
-              Run
-            </Button>
+            {/* Responsive Toolbar - Only visible in Preview mode */}
+            {activeTab === 'preview' && (
+              <>
+                <div className="flex items-center bg-background border rounded-md p-0.5">
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className={cn("h-6 w-6 rounded-sm", viewport === 'desktop' && "bg-accent text-accent-foreground")}
+                    onClick={() => setViewport('desktop')}
+                    title="Desktop View"
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className={cn("h-6 w-6 rounded-sm", viewport === 'tablet' && "bg-accent text-accent-foreground")}
+                    onClick={() => setViewport('tablet')}
+                    title="Tablet View"
+                  >
+                    <Tablet className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className={cn("h-6 w-6 rounded-sm", viewport === 'mobile' && "bg-accent text-accent-foreground")}
+                    onClick={() => setViewport('mobile')}
+                    title="Mobile View"
+                  >
+                    <Smartphone className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+                {viewport !== 'desktop' && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 rounded-sm"
+                    onClick={toggleOrientation}
+                    title="Rotate Device"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+                <div className="h-4 w-px bg-border mx-1" />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={cn("h-7 w-7 rounded-sm", showConsole && "bg-accent text-accent-foreground")}
+                  onClick={() => setShowConsole(!showConsole)}
+                  title="Toggle Console"
+                >
+                  <Terminal className="w-3.5 h-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 rounded-sm"
+                  onClick={handleOpenExternal}
+                  title="Open in New Window"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Button>
+                <div className="h-4 w-px bg-border mx-1" />
+                <Button
+                  size="sm"
+                  className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
+                  onClick={() => setKey(k => k + 1)}
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  Run
+                </Button>
+              </>
+            )}
           </div>
         </div>
-        <TabsContent value="preview" className="flex-1 m-0 relative bg-zinc-900 h-full overflow-hidden flex flex-col">
+        <TabsContent value="preview" className="flex-1 m-0 relative bg-zinc-900 h-full overflow-hidden flex flex-col data-[state=inactive]:hidden">
           {hasFiles ? (
             <SandpackProvider
               key={key}
@@ -187,22 +235,42 @@ export function PreviewPanel() {
                   "sp-preview-iframe": "!h-full !bg-white",
                 }
               }}
-              className="h-full w-full"
+              className="h-full w-full flex flex-col"
             >
               <LogCapture />
-              <SandpackLayout className="h-full w-full !rounded-none !border-0 flex flex-col">
-                <div className="flex-1 relative h-full">
+              <SandpackLayout className="flex-1 !rounded-none !border-0 flex flex-col overflow-hidden relative">
+                <div className={cn(
+                  "flex-1 relative w-full h-full overflow-auto bg-zinc-900/50 flex items-center justify-center p-4",
+                  viewport !== 'desktop' && "py-8"
+                )}>
+                  <motion.div 
+                    initial={false}
+                    animate={{ 
+                      width: dimensions.width, 
+                      height: dimensions.height,
+                    }}
+                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    className={cn(
+                      "relative bg-white shadow-2xl overflow-hidden transition-all",
+                      viewport !== 'desktop' && "border-[8px] border-zinc-800 rounded-[2rem] ring-1 ring-white/10"
+                    )}
+                  >
                     <SandpackPreview
-                    showNavigator={true}
-                    showOpenInCodeSandbox={false}
-                    showRefreshButton={true}
-                    className="h-full w-full"
+                      showNavigator={viewport === 'desktop'}
+                      showOpenInCodeSandbox={false}
+                      showRefreshButton={false} // We use our custom one
+                      className="h-full w-full"
                     />
+                    {/* Mobile/Tablet Home Bar Indicator */}
+                    {viewport !== 'desktop' && (
+                      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 w-1/3 h-1 bg-zinc-300/50 rounded-full pointer-events-none" />
+                    )}
+                  </motion.div>
                 </div>
                 {showConsole && (
-                    <div className="h-48 border-t border-white/10 bg-black shrink-0">
-                        <SandpackConsole className="h-full w-full" />
-                    </div>
+                  <div className="h-48 border-t border-white/10 bg-black shrink-0 z-10">
+                    <SandpackConsole className="h-full w-full" />
+                  </div>
                 )}
               </SandpackLayout>
             </SandpackProvider>
@@ -223,7 +291,7 @@ export function PreviewPanel() {
             </div>
           )}
         </TabsContent>
-        <TabsContent value="code" className="flex-1 m-0 h-full overflow-hidden">
+        <TabsContent value="code" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
           <ResizablePanelGroup direction="horizontal" className="h-full">
             <ResizablePanel defaultSize={25} minSize={15} maxSize={40} className="bg-sidebar">
               <FileExplorer />
@@ -232,43 +300,13 @@ export function PreviewPanel() {
             <ResizablePanel defaultSize={75}>
               <div className="h-full flex flex-col bg-[#1e1e1e]">
                 {selectedFile ? (
-                  <div className="flex-1 flex flex-col min-h-0">
-                    <div className="px-4 py-2 border-b border-white/10 bg-[#1e1e1e] flex items-center justify-between gap-2 text-sm text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <Code2 className="w-4 h-4 text-blue-400" />
-                        <span className="text-gray-200 font-medium">{selectedFile.name}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <ToggleGroup type="single" value={viewMode} onValueChange={(v) => v && setViewMode(v as 'code' | 'diff')} className="h-7">
-                          <ToggleGroupItem value="code" size="sm" className="h-7 px-2 text-xs">
-                            <Code2 className="w-3.5 h-3.5 mr-1" /> Code
-                          </ToggleGroupItem>
-                          <ToggleGroupItem value="diff" size="sm" className="h-7 px-2 text-xs">
-                            <GitCompare className="w-3.5 h-3.5 mr-1" /> Diff
-                          </ToggleGroupItem>
-                        </ToggleGroup>
-                        <div className="h-4 w-px bg-white/10 mx-1" />
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 hover:bg-white/10 text-muted-foreground hover:text-white"
-                          onClick={handleCopyCode}
-                          title="Copy Code"
-                        >
-                          {isCopied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-                        </Button>
-                      </div>
-                    </div>
-                    <div className="flex-1 overflow-hidden">
-                      <CodeEditor
-                        code={selectedFile.content || ''}
-                        originalCode={originalCode}
-                        language={selectedFile.name.endsWith('.css') ? 'css' : selectedFile.name.endsWith('.json') ? 'json' : 'typescript'}
-                        onChange={handleFileChange}
-                        viewMode={viewMode}
-                      />
-                    </div>
-                  </div>
+                  <CodeEditor
+                    code={selectedFile.content || ''}
+                    originalCode={originalCode}
+                    language={selectedFile.name.endsWith('.css') ? 'css' : selectedFile.name.endsWith('.json') ? 'json' : 'typescript'}
+                    filename={selectedFile.name}
+                    onChange={handleFileChange}
+                  />
                 ) : (
                   <div className="flex-1 flex items-center justify-center text-muted-foreground">
                     <div className="text-center">
@@ -281,7 +319,7 @@ export function PreviewPanel() {
             </ResizablePanel>
           </ResizablePanelGroup>
         </TabsContent>
-        <TabsContent value="blueprint" className="flex-1 m-0 h-full overflow-hidden">
+        <TabsContent value="blueprint" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
           <SchemaViewer schema={appSchema} />
         </TabsContent>
       </Tabs>
