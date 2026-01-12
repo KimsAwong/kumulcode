@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { FileText, Folder, Calendar, Share2, Copy, Check, HardDrive, Activity, Cpu, Server, Database, Cloud, Code, Globe } from 'lucide-react';
+import { FileText, Folder, Calendar, Share2, Copy, Check, HardDrive, Activity, Cpu, Server, Database, Cloud, Code } from 'lucide-react';
 import { FileSystemItem } from '@/lib/virtual-fs';
 import { toast } from 'sonner';
 import { AreaChart, Area, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
@@ -177,7 +177,7 @@ export function ProjectInfoDialog({
                     <div>
                       <div className="font-semibold text-lg">{appSchema.techStack.frontend.framework}</div>
                       <div className="text-xs text-muted-foreground mt-1">
-                        {appSchema.techStack.frontend.language} �� {appSchema.techStack.frontend.styling}
+                        {appSchema.techStack.frontend.language} ��� {appSchema.techStack.frontend.styling}
                       </div>
                     </div>
                   </CardContent>
