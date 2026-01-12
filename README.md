@@ -1,6 +1,6 @@
 # Aether: AI App Architect
 
-[aureliabutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/KimsAwong/kumulcode)
 
 Aether is an intelligent, iterative AI-powered application builder that transforms natural language descriptions into full-stack web applications. Unlike simple code generators, Aether maintains a persistent context of the project's file structure and state, allowing users to iteratively refine, modify, and expand their applications through conversation.
 
@@ -86,7 +86,7 @@ Aether follows a modern, edge-native architecture:
 
 You can deploy this project directly to Cloudflare Workers using the button below or via the command line.
 
-[aureliabutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/KimsAwong/kumulcode)
 
 ### Manual Deployment
 
