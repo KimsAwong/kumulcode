@@ -2,7 +2,6 @@ import React from 'react';
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { HomePage } from "./pages/HomePage";
 import { WorkspacePage } from "./pages/WorkspacePage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 const router = createBrowserRouter([
   {
@@ -13,11 +12,6 @@ const router = createBrowserRouter([
   {
     path: "/workspace/:projectId",
     element: <WorkspacePage />,
-    errorElement: <RouteErrorBoundary />,
-  },
-  {
-    path: "/settings",
-    element: <SettingsPage />,
     errorElement: <RouteErrorBoundary />,
   },
 ]);

@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
-import type { AppSchema, Snapshot, KnowledgeBase, GitHubState } from '../../worker/types';
 export type FileType = 'file' | 'folder';
 export interface FileSystemItem {
   id: string;
@@ -12,42 +11,77 @@ export interface FileSystemItem {
 }
 interface VirtualFSStore {
   files: Record<string, FileSystemItem>;
-  appSchema?: AppSchema;
-  snapshots: Snapshot[];
   selectedFileId: string | null;
-  pinnedFileIds: string[];
-  knowledgeBase?: KnowledgeBase;
-  github?: GitHubState;
-  setFiles: (files: Record<string, FileSystemItem>) => void;
-  setSchema: (schema: AppSchema | undefined) => void;
-  setSnapshots: (snapshots: Snapshot[]) => void;
   createFile: (name: string, parentId: string | null, content?: string) => string;
   createFolder: (name: string, parentId: string | null) => string;
-  renameItem: (id: string, newName: string) => void;
   selectFile: (id: string | null) => void;
   toggleFolder: (id: string) => void;
   updateFileContent: (id: string, content: string) => void;
   deleteItem: (id: string) => void;
-  togglePin: (id: string) => void;
-  setPinnedFiles: (ids: string[]) => void;
-  setKnowledgeBase: (kb: KnowledgeBase) => void;
-  setGitHub: (state: GitHubState) => void;
 }
-// Initial empty state (will be hydrated from backend)
+// Initial mock data to populate the explorer
 const initialFiles: Record<string, FileSystemItem> = {
-  'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true }
+  'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
+  'src': { id: 'src', name: 'src', type: 'folder', parentId: 'root', isOpen: true },
+  'components': { id: 'components', name: 'components', type: 'folder', parentId: 'src', isOpen: false },
+  'App.tsx': { 
+    id: 'App.tsx', 
+    name: 'App.tsx', 
+    type: 'file', 
+    parentId: 'src', 
+    content: `import React from 'react';
+import { Button } from '@/components/ui/button';
+export default function App() {
+  return (
+    <div className="p-4">
+      <h1 className="text-2xl font-bold mb-4">Hello World</h1>
+      <Button>Click me</Button>
+    </div>
+  );
+}` 
+  },
+  'index.css': { 
+    id: 'index.css', 
+    name: 'index.css', 
+    type: 'file', 
+    parentId: 'src', 
+    content: `@tailwind base;
+@tailwind components;
+@tailwind utilities;` 
+  },
+  'main.tsx': { 
+    id: 'main.tsx', 
+    name: 'main.tsx', 
+    type: 'file', 
+    parentId: 'src', 
+    content: `import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import './index.css';
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);` 
+  },
+  'package.json': {
+    id: 'package.json',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'root',
+    content: `{
+  "name": "my-app",
+  "version": "1.0.0",
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  }
+}`
+  }
 };
 export const useVirtualFS = create<VirtualFSStore>((set) => ({
   files: initialFiles,
-  appSchema: undefined,
-  snapshots: [],
-  selectedFileId: null,
-  pinnedFileIds: [],
-  knowledgeBase: { repositories: [], patterns: [] },
-  github: { branch: 'main' },
-  setFiles: (files) => set({ files }),
-  setSchema: (schema) => set({ appSchema: schema }),
-  setSnapshots: (snapshots) => set({ snapshots }),
+  selectedFileId: 'App.tsx',
   createFile: (name, parentId, content = '') => {
     const id = uuidv4();
     set((state) => ({
@@ -68,16 +102,6 @@ export const useVirtualFS = create<VirtualFSStore>((set) => ({
     }));
     return id;
   },
-  renameItem: (id, newName) => set((state) => {
-    const file = state.files[id];
-    if (!file) return state;
-    return {
-      files: {
-        ...state.files,
-        [id]: { ...file, name: newName }
-      }
-    };
-  }),
   selectFile: (id) => set({ selectedFileId: id }),
   toggleFolder: (id) => set((state) => {
     const file = state.files[id];
@@ -102,17 +126,7 @@ export const useVirtualFS = create<VirtualFSStore>((set) => ({
   deleteItem: (id) => set((state) => {
     const newFiles = { ...state.files };
     delete newFiles[id];
+    // Note: In a real implementation, we would recursively delete children
     return { files: newFiles };
   }),
-  togglePin: (id) => set((state) => {
-    const isPinned = state.pinnedFileIds.includes(id);
-    return {
-      pinnedFileIds: isPinned
-        ? state.pinnedFileIds.filter(pid => pid !== id)
-        : [...state.pinnedFileIds, id]
-    };
-  }),
-  setPinnedFiles: (ids) => set({ pinnedFileIds: ids }),
-  setKnowledgeBase: (kb) => set({ knowledgeBase: kb }),
-  setGitHub: (github) => set({ github }),
 }));
