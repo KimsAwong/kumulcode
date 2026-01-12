@@ -42,3 +42,65 @@ export function generateFileTreeString(files: Record<string, FileSystemItem>, pa
   }
   return output;
 }
+/**
+ * Resolves a relative path against a base path.
+ * e.g. resolvePath('src/components/App.tsx', './Button') -> 'src/components/Button'
+ */
+export function resolvePath(currentPath: string, importPath: string): string {
+  if (!importPath.startsWith('.')) return importPath; // External or alias
+  const currentDir = currentPath.split('/').slice(0, -1);
+  const parts = importPath.split('/');
+  for (const part of parts) {
+    if (part === '.') continue;
+    if (part === '..') {
+      if (currentDir.length > 0) currentDir.pop();
+    } else {
+      currentDir.push(part);
+    }
+  }
+  return currentDir.join('/');
+}
+/**
+ * Extracts import paths from file content based on language.
+ */
+export function extractImports(content: string, language: string): string[] {
+  const imports: Set<string> = new Set();
+  const normalizedLang = language.toLowerCase();
+  if (['typescript', 'javascript', 'react', 'vue', 'svelte', 'ts', 'js', 'tsx', 'jsx'].some(l => normalizedLang.includes(l))) {
+    // ES Modules import
+    const importRegex = /import\s+(?:[\w\s{},*]+\s+from\s+)?['"]([^'"]+)['"]/g;
+    let match;
+    while ((match = importRegex.exec(content)) !== null) {
+      imports.add(match[1]);
+    }
+    // ES Modules export from
+    const exportRegex = /export\s+(?:[\w\s{},*]+\s+from\s+)?['"]([^'"]+)['"]/g;
+    while ((match = exportRegex.exec(content)) !== null) {
+      imports.add(match[1]);
+    }
+    // CommonJS require
+    const requireRegex = /require\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+    while ((match = requireRegex.exec(content)) !== null) {
+      imports.add(match[1]);
+    }
+    // Dynamic import
+    const dynamicImportRegex = /import\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+    while ((match = dynamicImportRegex.exec(content)) !== null) {
+      imports.add(match[1]);
+    }
+  } else if (normalizedLang.includes('python')) {
+    // Python imports
+    // from x import y
+    const fromRegex = /^\s*from\s+([\w.]+)\s+import/gm;
+    let match;
+    while ((match = fromRegex.exec(content)) !== null) {
+      imports.add(match[1].replace(/\./g, '/'));
+    }
+    // import x
+    const importRegex = /^\s*import\s+([\w.]+)/gm;
+    while ((match = importRegex.exec(content)) !== null) {
+      imports.add(match[1].replace(/\./g, '/'));
+    }
+  }
+  return Array.from(imports);
+}

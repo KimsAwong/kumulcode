@@ -1,16 +1,17 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { 
-  CheckCircle2, 
-  Loader2, 
-  FileCode, 
-  Search, 
-  Layout, 
-  HelpCircle, 
+import {
+  CheckCircle2,
+  Loader2,
+  FileCode,
+  Search,
+  Layout,
+  HelpCircle,
   Terminal,
   Eye,
   Trash2,
-  List
+  List,
+  Network
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { ToolCall } from '../../../worker/types';
@@ -62,6 +63,12 @@ export function BuildProgress({ toolCalls, isProcessing = false }: BuildProgress
           text: "Analyzing codebase",
           subtext: `Searching for "${args.query}"`
         };
+      case 'analyze_dependencies':
+        return {
+          icon: <Network className="w-4 h-4 text-indigo-500" />,
+          text: "Analyzing impact",
+          subtext: `Mapping dependencies for ${args.path.split('/').pop()}`
+        };
       case 'ask_clarification':
         return {
           icon: <HelpCircle className="w-4 h-4 text-yellow-500" />,
@@ -87,7 +94,7 @@ export function BuildProgress({ toolCalls, isProcessing = false }: BuildProgress
           const isLast = idx === toolCalls.length - 1;
           // If it has a result, it's done. If it's the last one and we are processing, it might be active.
           // But usually tool calls in history are completed.
-          const isDone = !!tool.result; 
+          const isDone = !!tool.result;
           return (
             <motion.div
               key={tool.id || idx}

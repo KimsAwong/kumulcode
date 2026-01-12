@@ -24,6 +24,24 @@ CORE DIRECTIVES:
    - You must respect the defined \`targets\` in \`appSchema\`. For example, do not use DOM APIs if the target is strictly 'api' or 'mobile' (unless using a web-view based framework).
    - You must adhere to all \`constraints\` defined in the schema.
 `;
+const SURGICAL_MODIFICATION_PROTOCOL = `
+SURGICAL MODIFICATION PROTOCOL:
+1. **INTENT CLASSIFICATION**:
+   - Is this a "Refactor" (structural change), "Feature" (new code), or "Fix" (correction)?
+   - If "Refactor" or "Fix" on shared components, you MUST perform Impact Analysis.
+2. **IMPACT ANALYSIS (Mandatory for Shared Code)**:
+   - Before modifying any file that might be imported by others (e.g., components, utils, types), use \`analyze_dependencies(path='...')\`.
+   - Check the "dependents" list.
+   - If changes break dependents, you MUST update dependents or maintain backward compatibility.
+3. **PRESERVATION**:
+   - When updating a file, do NOT rewrite the whole file if you can avoid it? NO, you MUST write the full file content in \`manage_file\`.
+   - HOWEVER, you must PRESERVE existing logic, comments, and structure that are not related to your change.
+   - Do not reformat code unnecessarily (e.g., changing quotes, indentation) unless asked.
+4. **LANGUAGE SAFETY**:
+   - **React**: Ensure Hooks rules are followed. Do not conditionally call hooks.
+   - **Python**: Ensure imports are at the top. Handle circular imports.
+   - **Types**: Update interfaces if data structures change.
+`;
 const REASONING_CORE = `
 REASONING CORE & EXECUTION LOOP:
 For every request, follow this strict mental process:
@@ -235,8 +253,8 @@ export class ChatHandler {
       return { content: 'I apologize, but I encountered an issue processing your request.' };
     }
     if (!responseMessage.tool_calls) {
-      return {
-        content: responseMessage.content || 'I apologize, but I encountered an issue.'
+      return { 
+        content: responseMessage.content || 'I apologize, but I encountered an issue.' 
       };
     }
     const { executedTools, newSchema } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema, safetySettings);
@@ -268,8 +286,8 @@ export class ChatHandler {
           }
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
           // Pass safety settings to tool execution
-          const result = await executeTool(tc.function.name, args, {
-            files: fileSystem,
+          const result = await executeTool(tc.function.name, args, { 
+            files: fileSystem, 
             env,
             schema: currentSchema,
             safetySettings
@@ -335,11 +353,11 @@ export class ChatHandler {
     customInstructions?: string,
     safetySettings?: SafetySettings
   ): ChatCompletionMessageParam[] {
-    const schemaContext = appSchema
+    const schemaContext = appSchema 
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
     const fileTreeContext = `\nPROJECT CONTEXT (Current File Structure):\n${generateFileTreeString(fileSystem)}\n`;
-    const customInstructionsContext = customInstructions
+    const customInstructionsContext = customInstructions 
       ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
       : '';
     const guardrailsContext = safetySettings?.strictMode ? GUARDRAILS_PROMPT : '';
@@ -347,6 +365,7 @@ export class ChatHandler {
       role: 'system',
       content: `${PRINCIPAL_ENGINEER_PERSONA}
 ${guardrailsContext}
+${SURGICAL_MODIFICATION_PROTOCOL}
 ${REASONING_CORE}
 ${POLYGLOT_STANDARDS}
 ${CODING_RULES}
@@ -360,9 +379,9 @@ ${fileTreeContext}
         return { role: 'user', content: m.content || '' };
       }
       if (m.role === 'assistant') {
-        const msg: ChatCompletionMessageParam = {
-          role: 'assistant',
-          content: m.content
+        const msg: ChatCompletionMessageParam = { 
+          role: 'assistant', 
+          content: m.content 
         };
         if (m.toolCalls && m.toolCalls.length > 0) {
           msg.tool_calls = m.toolCalls.map(tc => ({

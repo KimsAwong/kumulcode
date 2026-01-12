@@ -1,7 +1,7 @@
 import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema, SafetySettings } from './types';
 import { mcpManager } from './mcp-client';
 import type { Env } from './core-utils';
-import { generateFileTreeString } from './utils';
+import { generateFileTreeString, extractImports, resolvePath } from './utils';
 export type ToolResult = WeatherResult | { content: string } | ErrorResult | { schema: AppSchema };
 interface SerpApiResponse {
   knowledge_graph?: { title?: string; description?: string; source?: { link?: string } };
@@ -107,6 +107,23 @@ const customTools = [
   {
     type: 'function' as const,
     function: {
+      name: 'analyze_dependencies',
+      description: 'Analyze the dependency graph for a specific file to understand impact before refactoring. Returns imports and dependents.',
+      parameters: {
+        type: 'object',
+        properties: {
+          path: {
+            type: 'string',
+            description: 'The file path to analyze (e.g., "src/components/Button.tsx").'
+          }
+        },
+        required: ['path']
+      }
+    }
+  },
+  {
+    type: 'function' as const,
+    function: {
       name: 'ask_clarification',
       description: 'Ask the user for clarification when requirements are vague or ambiguous. Do not guess. Use this to request specific details or preferences.',
       parameters: {
@@ -195,6 +212,21 @@ function ensureDirectoryExists(files: Record<string, FileSystemItem>, path: stri
     }
   }
   return currentParentId!;
+}
+function getFullPath(files: Record<string, FileSystemItem>, itemId: string): string {
+  const item = files[itemId];
+  if (!item) return '';
+  if (item.parentId === 'root' || !item.parentId) return item.name;
+  const parentPath = getFullPath(files, item.parentId);
+  return parentPath ? `${parentPath}/${item.name}` : item.name;
+}
+function getLanguage(path: string): string {
+  if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'typescript';
+  if (path.endsWith('.js') || path.endsWith('.jsx')) return 'javascript';
+  if (path.endsWith('.py')) return 'python';
+  if (path.endsWith('.vue')) return 'vue';
+  if (path.endsWith('.svelte')) return 'svelte';
+  return 'unknown';
 }
 // --- Helper for Deep Merge ---
 function isObject(item: any) {
@@ -286,18 +318,11 @@ async function fetchWebContent(url: string): Promise<string> {
     if (!contentType.includes('text/')) throw new Error('Unsupported content type');
     const html = await response.text();
     const text = extractTextFromHtml(html);
-    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}`
+    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}` 
       : `No readable content found at ${url}`;
   } catch (error) {
     throw new Error(`Failed to fetch: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
-}
-function getFullPath(files: Record<string, FileSystemItem>, itemId: string): string {
-  const item = files[itemId];
-  if (!item) return '';
-  if (item.parentId === 'root' || !item.parentId) return item.name;
-  const parentPath = getFullPath(files, item.parentId);
-  return parentPath ? `${parentPath}/${item.name}` : item.name;
 }
 // --- Main Execution ---
 export async function executeTool(
@@ -446,6 +471,47 @@ export async function executeTool(
           return { content: `No matches found for "${query}"` };
         }
         return { content: `Found "${query}" in the following files:\n${matches.join('\n')}` };
+      }
+      case 'analyze_dependencies': {
+        if (!context || !context.files) {
+          return { error: 'File system context not available' };
+        }
+        const targetPath = args.path as string;
+        if (!targetPath) return { error: 'Path is required' };
+        // Find target file
+        const targetItem = findItemByPath(context.files, targetPath);
+        if (!targetItem) return { error: `File not found: ${targetPath}` };
+        if (targetItem.type === 'folder') return { error: `Target is a directory: ${targetPath}` };
+        // 1. Forward Dependencies (Imports)
+        const targetLang = getLanguage(targetPath);
+        const rawImports = extractImports(targetItem.content || '', targetLang);
+        const dependencies = rawImports.map(imp => resolvePath(targetPath, imp));
+        // 2. Reverse Dependencies (Imported By)
+        const dependents: string[] = [];
+        const targetPathNoExt = targetPath.replace(/\.[^/.]+$/, "");
+        Object.values(context.files).forEach(file => {
+          if (file.type !== 'file' || file.id === targetItem.id) return;
+          const filePath = getFullPath(context.files, file.id);
+          if (!filePath) return;
+          const fileLang = getLanguage(filePath);
+          const fileImports = extractImports(file.content || '', fileLang);
+          for (const imp of fileImports) {
+            const resolved = resolvePath(filePath, imp);
+            // Check match (ignoring extension)
+            const resolvedNoExt = resolved.replace(/\.[^/.]+$/, "");
+            if (resolvedNoExt === targetPathNoExt) {
+              dependents.push(filePath);
+              break; 
+            }
+          }
+        });
+        return {
+          content: JSON.stringify({
+            file: targetPath,
+            dependencies,
+            dependents
+          }, null, 2)
+        };
       }
       case 'ask_clarification': {
         const q = args.question as string;
