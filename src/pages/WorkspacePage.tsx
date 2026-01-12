@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { MessageSquare, Eye, Loader2 } from 'lucide-react';
 import { GridPattern } from '@/components/ui/grid-pattern';
 import { DeploymentDialog } from '@/components/workspace/DeploymentDialog';
+import { WorkspaceGuide } from '@/components/workspace/WorkspaceGuide';
 export function WorkspacePage() {
   const { projectId } = useParams();
   const setFiles = useVirtualFS(s => s.setFiles);
@@ -25,8 +26,8 @@ export function WorkspacePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [customInstructions, setCustomInstructions] = useState('');
   const [isDeployOpen, setIsDeployOpen] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   // Session synchronization state
-  // We only render the workspace when activeProjectId matches the URL projectId
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   useEffect(() => {
     if (projectId) {
@@ -64,6 +65,18 @@ export function WorkspacePage() {
       initWorkspace();
     }
   }, [projectId, setFiles, setSchema]);
+  // Check for first-time user guide
+  useEffect(() => {
+    const hasSeenGuide = localStorage.getItem('hasSeenGuide');
+    if (!hasSeenGuide) {
+      // Small delay to ensure UI is ready
+      const timer = setTimeout(() => {
+        setIsGuideOpen(true);
+        localStorage.setItem('hasSeenGuide', 'true');
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, []);
   const handleRename = async (newTitle: string) => {
     if (!projectId) return;
     setIsSaving(true);
@@ -144,6 +157,7 @@ export function WorkspacePage() {
           onUpdateSettings={handleUpdateSettings}
           onDeploy={() => setIsDeployOpen(true)}
           appSchema={appSchema}
+          onOpenGuide={() => setIsGuideOpen(true)}
         />
         <div className="flex-1 overflow-hidden relative z-10">
           {isMobile ? (
@@ -183,6 +197,7 @@ export function WorkspacePage() {
           projectTitle={projectTitle}
           onDownload={handleDownload}
         />
+        <WorkspaceGuide open={isGuideOpen} onOpenChange={setIsGuideOpen} />
       </div>
     </AppLayout>
   );

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText, Keyboard, Rocket } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText, Keyboard, Rocket, HelpCircle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -13,6 +13,14 @@ import { ProjectRulesSheet } from './ProjectRulesSheet';
 import { usePresence } from '@/lib/presence';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { AppSchema } from '../../../worker/types';
 interface WorkspaceHeaderProps {
   title: string;
@@ -23,6 +31,7 @@ interface WorkspaceHeaderProps {
   onUpdateSettings?: (instructions: string) => Promise<void>;
   onDeploy?: () => void;
   appSchema?: AppSchema;
+  onOpenGuide?: () => void;
 }
 export function WorkspaceHeader({
   title,
@@ -32,7 +41,8 @@ export function WorkspaceHeader({
   customInstructions = '',
   onUpdateSettings,
   onDeploy,
-  appSchema
+  appSchema,
+  onOpenGuide
 }: WorkspaceHeaderProps) {
   const { projectId } = useParams();
   const [isEditing, setIsEditing] = useState(false);
@@ -181,35 +191,37 @@ export function WorkspaceHeader({
             </TooltipProvider>
           </div>
         )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-2 text-muted-foreground hover:text-foreground"
-          onClick={() => setIsRulesOpen(true)}
-          title="Project Rules"
-        >
-          <ScrollText className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline text-xs">Rules</span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-2 text-muted-foreground hover:text-foreground"
-          onClick={() => setIsInfoOpen(true)}
-          title="Project Info"
-        >
-          <Info className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline text-xs">Info</span>
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-2 text-muted-foreground hover:text-foreground"
-          onClick={() => window.dispatchEvent(new CustomEvent('open-shortcuts'))}
-          title="Keyboard Shortcuts"
-        >
-          <Keyboard className="w-3.5 h-3.5" />
-        </Button>
+        {/* Consolidated Help Menu */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-8 gap-2 text-muted-foreground hover:text-foreground">
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline text-xs">Help</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel>Getting Started</DropdownMenuLabel>
+            <DropdownMenuItem onClick={onOpenGuide}>
+              <Sparkles className="w-4 h-4 mr-2 text-indigo-500" />
+              Start Tour
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Project Tools</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => setIsRulesOpen(true)}>
+              <ScrollText className="w-4 h-4 mr-2" />
+              Project Rules
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setIsInfoOpen(true)}>
+              <Info className="w-4 h-4 mr-2" />
+              Project Info
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('open-shortcuts'))}>
+              <Keyboard className="w-4 h-4 mr-2" />
+              Keyboard Shortcuts
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Button
           variant="ghost"
           size="sm"
@@ -223,8 +235,8 @@ export function WorkspaceHeader({
         </Button>
         <div className="h-4 w-px bg-border mx-1" />
         {onDeploy && (
-          <Button
-            size="sm"
+          <Button 
+            size="sm" 
             className="h-8 gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white border-0 shadow-lg shadow-indigo-500/20"
             onClick={onDeploy}
           >
@@ -232,9 +244,9 @@ export function WorkspaceHeader({
             <span className="text-xs font-medium">Deploy</span>
           </Button>
         )}
-        <Button
-          variant="outline"
-          size="sm"
+        <Button 
+          variant="outline" 
+          size="sm" 
           className="h-8 gap-2 hidden sm:flex"
           onClick={onDownload}
         >
@@ -252,8 +264,8 @@ export function WorkspaceHeader({
         </Button>
         <ThemeToggle className="relative top-0 right-0" />
       </div>
-      <ProjectInfoDialog
-        open={isInfoOpen}
+      <ProjectInfoDialog 
+        open={isInfoOpen} 
         onOpenChange={setIsInfoOpen}
         title={title}
         files={files}

@@ -56,6 +56,15 @@ export function HomePage() {
   const [isManifestoOpen, setIsManifestoOpen] = useState(false);
   useEffect(() => {
     loadSessions();
+    // Check for first-time visitor to show Manifesto
+    const hasSeenManifesto = localStorage.getItem('hasSeenManifesto');
+    if (!hasSeenManifesto) {
+      const timer = setTimeout(() => {
+        setIsManifestoOpen(true);
+        localStorage.setItem('hasSeenManifesto', 'true');
+      }, 500);
+      return () => clearTimeout(timer);
+    }
   }, []);
   const loadSessions = async () => {
     try {
@@ -225,7 +234,7 @@ export function HomePage() {
               transition={{ duration: 0.6, delay: 0.25 }}
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 max-w-6xl mx-auto mt-12"
             >
-              <div
+              <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'blank' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -242,7 +251,7 @@ export function HomePage() {
                   Pure creation. Start with an empty void and let KumulCode architect your vision from first principles.
                 </p>
               </div>
-              <div
+              <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'react-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -259,7 +268,7 @@ export function HomePage() {
                   A modern React + Vite + Tailwind structure. Perfect for rapid UI prototyping and visual experiments.
                 </p>
               </div>
-              <div
+              <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'vue-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -276,7 +285,7 @@ export function HomePage() {
                   The progressive JavaScript framework. Includes Vite and TypeScript setup for scalable apps.
                 </p>
               </div>
-              <div
+              <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'svelte-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -293,7 +302,7 @@ export function HomePage() {
                   Cybernetically enhanced web apps. Write less code with Svelte 4 + Vite + TypeScript.
                 </p>
               </div>
-              <div
+              <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'saas-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -310,7 +319,7 @@ export function HomePage() {
                   Enterprise-grade foundation with Auth, Database patterns, and API layers pre-configured.
                 </p>
               </div>
-              <div
+              <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'monorepo-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -368,7 +377,7 @@ export function HomePage() {
         </div>
         {/* Stats Overview */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12 relative z-10">
-          <motion.div
+          <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
