@@ -1,11 +1,12 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers, Lock } from 'lucide-react';
+import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers, Lock, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FileExplorer } from './FileExplorer';
 import { CodeEditor } from './CodeEditor';
 import { SchemaViewer } from './SchemaViewer';
+import { KnowledgePanel } from './KnowledgePanel';
 import { useVirtualFS, type FileSystemItem } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import {
@@ -209,6 +210,10 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
               <Map className="w-3.5 h-3.5 mr-1.5" />
               Blueprint
             </TabsTrigger>
+            <TabsTrigger value="knowledge" className="text-xs px-3 h-7 data-[state=active]:bg-background">
+              <BookOpen className="w-3.5 h-3.5 mr-1.5" />
+              Knowledge
+            </TabsTrigger>
           </TabsList>
           <div className="flex items-center gap-2">
             {isSyncing && (
@@ -334,9 +339,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   "flex-1 relative w-full h-full overflow-auto bg-zinc-900/50 flex items-center justify-center p-4",
                   viewport !== 'desktop' && "py-8"
                 )}>
-                  <motion.div
+                  <motion.div 
                     initial={false}
-                    animate={{
+                    animate={{ 
                       width: dimensions.width,
                       height: dimensions.height,
                     }}
@@ -346,7 +351,7 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                       viewport !== 'desktop' && "border-[8px] border-zinc-800 rounded-[2rem] ring-1 ring-white/10"
                     )}
                   >
-                    <SandpackPreview
+                    <SandpackPreview 
                       showNavigator={viewport === 'desktop'}
                       showOpenInCodeSandbox={false}
                       showRefreshButton={false} // We use our custom one
@@ -391,8 +396,8 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
             <ResizablePanel defaultSize={75}>
               <div className="h-full flex flex-col bg-[#1e1e1e]">
                 {selectedFile ? (
-                  <CodeEditor
-                    code={selectedFile.content || ''}
+                  <CodeEditor 
+                    code={selectedFile.content || ''} 
                     originalCode={originalCode}
                     filename={selectedFile.name}
                     onChange={handleFileChange}
@@ -411,6 +416,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
         </TabsContent>
         <TabsContent value="blueprint" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
           <SchemaViewer schema={appSchema} onRefactor={onRefactor} />
+        </TabsContent>
+        <TabsContent value="knowledge" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
+          <KnowledgePanel />
         </TabsContent>
       </Tabs>
     </div>

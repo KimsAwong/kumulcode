@@ -68,7 +68,7 @@ function ClarificationCard({ args, onAnswer }: ClarificationCardProps) {
           </div>
         )}
         <div className="flex gap-2">
-          <Textarea
+          <Textarea 
             placeholder={args.options ? "Or type your own answer..." : "Type your answer here..."}
             value={customAnswer}
             onChange={(e) => setCustomAnswer(e.target.value)}
@@ -77,8 +77,8 @@ function ClarificationCard({ args, onAnswer }: ClarificationCardProps) {
         </div>
       </CardContent>
       <CardFooter className="pt-0 justify-end">
-        <Button
-          size="sm"
+        <Button 
+          size="sm" 
           onClick={handleSubmit}
           disabled={!customAnswer.trim() && selectedOptions.length === 0}
           className="bg-blue-600 hover:bg-blue-700 text-white"
@@ -105,6 +105,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
+  const setKnowledgeBase = useVirtualFS(s => s.setKnowledgeBase);
   // Check for error logs efficiently
   const hasErrors = useLogStore(s => s.logs.some(l => l.method === 'error'));
   const logs = useLogStore(s => s.logs);
@@ -154,6 +155,9 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
         if (response.data.snapshots) {
           setSnapshots(response.data.snapshots);
         }
+        if (response.data.knowledgeBase) {
+          setKnowledgeBase(response.data.knowledgeBase);
+        }
       }
     } catch (error) {
       console.error('Failed to send message:', error);
@@ -161,7 +165,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
       setIsTyping(false);
       setStreamingContent('');
     }
-  }, [input, isTyping, attachDebug, hasErrors, setFiles, setSchema, setSnapshots]);
+  }, [input, isTyping, attachDebug, hasErrors, setFiles, setSchema, setSnapshots, setKnowledgeBase]);
   // Update the ref whenever handleSubmit changes
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;
@@ -207,10 +211,13 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
         if (response.data.snapshots) {
           setSnapshots(response.data.snapshots);
         }
+        if (response.data.knowledgeBase) {
+          setKnowledgeBase(response.data.knowledgeBase);
+        }
       }
     };
     loadMessages();
-  }, [setFiles, setSchema, setSnapshots, projectId]);
+  }, [setFiles, setSchema, setSnapshots, setKnowledgeBase, projectId]);
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -229,7 +236,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
     const prompt = `I've detected the following runtime errors in the application. Please analyze them and fix the code:\n\n${logContext}`;
     handleSubmit(undefined, prompt);
     // Optionally clear logs after sending, but keeping them might be useful until fixed
-    // clearLogs(); 
+    // clearLogs();
   };
   // Check if the last message is a clarification request
   const lastMessage = messages[messages.length - 1];
@@ -268,8 +275,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
-                <Button
-                  variant="outline"
+                <Button 
+                  variant="outline" 
                   className="h-auto py-4 px-4 justify-start text-left hover:border-indigo-500/50 hover:bg-indigo-500/5 group"
                   onClick={() => handleSuggestionClick("Build a modern SaaS dashboard with a sidebar and charts")}
                 >
@@ -281,8 +288,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                     <div className="text-xs text-muted-foreground mt-0.5">Sidebar, charts, and tables</div>
                   </div>
                 </Button>
-                <Button
-                  variant="outline"
+                <Button 
+                  variant="outline" 
                   className="h-auto py-4 px-4 justify-start text-left hover:border-purple-500/50 hover:bg-purple-500/5 group"
                   onClick={() => handleSuggestionClick("Create a landing page for an AI startup with hero section")}
                 >
@@ -294,8 +301,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                     <div className="text-xs text-muted-foreground mt-0.5">Hero, features, and pricing</div>
                   </div>
                 </Button>
-                <Button
-                  variant="outline"
+                <Button 
+                  variant="outline" 
                   className="h-auto py-4 px-4 justify-start text-left hover:border-blue-500/50 hover:bg-blue-500/5 group"
                   onClick={() => handleSuggestionClick("Build a Kanban board with drag and drop functionality")}
                 >
@@ -307,8 +314,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                     <div className="text-xs text-muted-foreground mt-0.5">Drag & drop task management</div>
                   </div>
                 </Button>
-                <Button
-                  variant="outline"
+                <Button 
+                  variant="outline" 
                   className="h-auto py-4 px-4 justify-start text-left hover:border-emerald-500/50 hover:bg-emerald-500/5 group"
                   onClick={() => handleSuggestionClick("Create a personal portfolio with a blog section")}
                 >
@@ -352,8 +359,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                   )}>
                     <div className={cn(
                       "px-4 py-3 rounded-2xl text-sm shadow-sm w-full",
-                      msg.role === 'user'
-                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                      msg.role === 'user' 
+                        ? "bg-primary text-primary-foreground rounded-tr-sm" 
                         : "bg-muted/80 backdrop-blur-sm border rounded-tl-sm"
                     )}>
                       {msg.content && <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>}
@@ -362,7 +369,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                       )}
                       {/* Render Clarification Card if it's the last message and has the tool call */}
                       {msg === lastMessage && clarificationCall && (
-                        <ClarificationCard
+                        <ClarificationCard 
                           args={clarificationCall.arguments as unknown as ClarificationArgs}
                           onAnswer={(answer) => handleSubmit(undefined, answer)}
                         />
@@ -432,9 +439,9 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                   <AlertTriangle className="w-4 h-4" />
                   <span className="font-medium">Runtime Errors Detected</span>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
+                <Button 
+                  size="sm" 
+                  variant="outline" 
                   className="h-7 text-xs gap-1.5 border-red-500/30 hover:bg-red-500/10 hover:text-red-600"
                   onClick={handleAutoFix}
                   disabled={isTyping}
@@ -463,10 +470,10 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
+                      <Button 
+                        type="button" 
+                        size="icon" 
+                        variant="ghost" 
                         className={cn(
                           "h-9 w-9 transition-colors",
                           attachDebug ? "text-red-500 bg-red-500/10 hover:bg-red-500/20" : "text-muted-foreground hover:text-red-500"

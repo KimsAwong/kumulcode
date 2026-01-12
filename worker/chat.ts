@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import type { Message, ToolCall, FileSystemItem, AppSchema, SafetySettings } from './types';
+import type { Message, ToolCall, FileSystemItem, AppSchema, SafetySettings, KnowledgeBase } from './types';
 import { getToolDefinitions, executeTool } from './tools';
 import { generateFileTreeString } from './utils';
 import type { ChatCompletionMessageParam, ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
@@ -23,6 +23,25 @@ CORE DIRECTIVES:
 4. **SCHEMA COMPLIANCE**:
    - You must respect the defined \`targets\` in \`appSchema\`. For example, do not use DOM APIs if the target is strictly 'api' or 'mobile' (unless using a web-view based framework).
    - You must adhere to all \`constraints\` defined in the schema.
+`;
+const KNOWLEDGE_ENGINE_PROTOCOLS = `
+KNOWLEDGE ENGINE PROTOCOLS (Repository Learning):
+You have access to a "Knowledge Base" and tools to learn from external repositories.
+1. **INGESTION**: Use \`learn_repository(url='...')\` to analyze public GitHub repos.
+   - This returns a context summary of the repo's structure, languages, and key file contents.
+2. **ABSTRACTION**: When learning, do NOT copy code verbatim if it's specific to that repo.
+   - Extract the *pattern* or *logic*.
+   - Generalize variable names and remove business-specific logic.
+   - Create reusable abstractions (e.g., "Generic Auth Hook" instead of "CompanyX Auth Hook").
+3. **PERSISTENCE**: After analyzing a repo, you MUST use \`manage_knowledge\` to save:
+   - The Repository Metadata (\`add_repo\`).
+   - Any valuable Patterns extracted (\`add_pattern\`).
+4. **COMPLIANCE**: Check the license in the analysis.
+   - **MIT/Apache/BSD**: Safe to use patterns.
+   - **GPL/AGPL**: WARN the user if they are building a closed-source app. Do not copy code directly; only learn architectural concepts.
+5. **ADAPTATION**: When applying a learned pattern to the current project:
+   - Adapt it to the current Tech Stack (e.g., convert Python logic to Node.js if needed).
+   - Ensure it fits the current App Schema.
 `;
 const SURGICAL_MODIFICATION_PROTOCOL = `
 SURGICAL MODIFICATION PROTOCOL:
@@ -141,15 +160,18 @@ export class ChatHandler {
     customInstructions?: string,
     safetySettings?: SafetySettings,
     pinnedFileIds: string[] = [],
+    knowledgeBase?: KnowledgeBase,
     onChunk?: (chunk: string) => void
   ): Promise<{
     content: string;
     toolCalls?: ToolCall[];
     newSchema?: AppSchema;
+    newKnowledgeBase?: KnowledgeBase;
   }> {
-    const messages = this.buildConversationMessages(message, conversationHistory, fileSystem, appSchema, customInstructions, safetySettings, pinnedFileIds);
+    const messages = this.buildConversationMessages(message, conversationHistory, fileSystem, appSchema, customInstructions, safetySettings, pinnedFileIds, knowledgeBase);
     const toolDefinitions = await getToolDefinitions();
     let currentSchema = appSchema;
+    let currentKnowledgeBase = knowledgeBase;
     if (onChunk) {
       const stream = await this.client.chat.completions.create({
         model: this.model,
@@ -159,7 +181,7 @@ export class ChatHandler {
         max_completion_tokens: 16000,
         stream: true,
       });
-      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds, onChunk);
+      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds, currentKnowledgeBase, onChunk);
     }
     const completion = await this.client.chat.completions.create({
       model: this.model,
@@ -169,7 +191,7 @@ export class ChatHandler {
       max_tokens: 16000,
       stream: false
     });
-    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds);
+    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds, currentKnowledgeBase);
   }
   private async handleStreamResponse(
     stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>,
@@ -181,11 +203,13 @@ export class ChatHandler {
     customInstructions: string | undefined,
     safetySettings: SafetySettings | undefined,
     pinnedFileIds: string[],
+    knowledgeBase: KnowledgeBase | undefined,
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
     const accumulatedToolCalls: ChatCompletionMessageToolCall[] = [];
     let finalSchema = appSchema;
+    let finalKnowledgeBase = knowledgeBase;
     try {
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta;
@@ -224,8 +248,9 @@ export class ChatHandler {
       throw new Error('Stream processing failed');
     }
     if (accumulatedToolCalls.length > 0) {
-      const { executedTools, newSchema } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema, safetySettings);
+      const { executedTools, newSchema, newKnowledgeBase } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema, safetySettings, finalKnowledgeBase);
       if (newSchema) finalSchema = newSchema;
+      if (newKnowledgeBase) finalKnowledgeBase = newKnowledgeBase;
       const finalResponse = await this.generateToolResponse(
         message,
         conversationHistory,
@@ -235,11 +260,12 @@ export class ChatHandler {
         finalSchema,
         customInstructions,
         safetySettings,
-        pinnedFileIds
+        pinnedFileIds,
+        finalKnowledgeBase
       );
-      return { content: finalResponse, toolCalls: executedTools, newSchema: finalSchema };
+      return { content: finalResponse, toolCalls: executedTools, newSchema: finalSchema, newKnowledgeBase: finalKnowledgeBase };
     }
-    return { content: fullContent, newSchema: finalSchema };
+    return { content: fullContent, newSchema: finalSchema, newKnowledgeBase: finalKnowledgeBase };
   }
   private async handleNonStreamResponse(
     completion: OpenAI.Chat.Completions.ChatCompletion,
@@ -250,7 +276,8 @@ export class ChatHandler {
     appSchema: AppSchema | undefined,
     customInstructions: string | undefined,
     safetySettings: SafetySettings | undefined,
-    pinnedFileIds: string[]
+    pinnedFileIds: string[],
+    knowledgeBase: KnowledgeBase | undefined
   ) {
     const responseMessage = completion.choices[0]?.message;
     if (!responseMessage) {
@@ -261,7 +288,7 @@ export class ChatHandler {
         content: responseMessage.content || 'I apologize, but I encountered an issue.'
       };
     }
-    const { executedTools, newSchema } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema, safetySettings);
+    const { executedTools, newSchema, newKnowledgeBase } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema, safetySettings, knowledgeBase);
     const finalResponse = await this.generateToolResponse(
       message,
       conversationHistory,
@@ -271,18 +298,21 @@ export class ChatHandler {
       newSchema || appSchema,
       customInstructions,
       safetySettings,
-      pinnedFileIds
+      pinnedFileIds,
+      newKnowledgeBase || knowledgeBase
     );
-    return { content: finalResponse, toolCalls: executedTools, newSchema: newSchema || appSchema };
+    return { content: finalResponse, toolCalls: executedTools, newSchema: newSchema || appSchema, newKnowledgeBase: newKnowledgeBase || knowledgeBase };
   }
   private async executeToolCalls(
     openAiToolCalls: ChatCompletionMessageToolCall[],
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
     appSchema: AppSchema | undefined,
-    safetySettings?: SafetySettings
-  ): Promise<{ executedTools: ToolCall[], newSchema?: AppSchema }> {
+    safetySettings?: SafetySettings,
+    knowledgeBase?: KnowledgeBase
+  ): Promise<{ executedTools: ToolCall[], newSchema?: AppSchema, newKnowledgeBase?: KnowledgeBase }> {
     let currentSchema = appSchema;
+    let currentKnowledgeBase = knowledgeBase;
     const executedTools = await Promise.all(
       openAiToolCalls.map(async (tc) => {
         try {
@@ -290,15 +320,19 @@ export class ChatHandler {
             throw new Error(`Unsupported tool type: ${tc.type}`);
           }
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
-          // Pass safety settings to tool execution
+          // Pass safety settings and knowledge base to tool execution
           const result = await executeTool(tc.function.name, args, {
             files: fileSystem,
             env,
             schema: currentSchema,
-            safetySettings
+            safetySettings,
+            knowledgeBase: currentKnowledgeBase
           });
           if (result && 'schema' in result) {
             currentSchema = (result as { schema: AppSchema }).schema;
+          }
+          if (result && 'knowledgeBase' in result) {
+            currentKnowledgeBase = (result as { knowledgeBase: KnowledgeBase }).knowledgeBase;
           }
           return {
             id: tc.id,
@@ -317,7 +351,7 @@ export class ChatHandler {
         }
       })
     );
-    return { executedTools, newSchema: currentSchema };
+    return { executedTools, newSchema: currentSchema, newKnowledgeBase: currentKnowledgeBase };
   }
   private async generateToolResponse(
     userMessage: string,
@@ -328,9 +362,10 @@ export class ChatHandler {
     appSchema: AppSchema | undefined,
     customInstructions: string | undefined,
     safetySettings: SafetySettings | undefined,
-    pinnedFileIds: string[]
+    pinnedFileIds: string[],
+    knowledgeBase: KnowledgeBase | undefined
   ): Promise<string> {
-    const messages = this.buildConversationMessages(userMessage, history, fileSystem, appSchema, customInstructions, safetySettings, pinnedFileIds);
+    const messages = this.buildConversationMessages(userMessage, history, fileSystem, appSchema, customInstructions, safetySettings, pinnedFileIds, knowledgeBase);
     messages.push({
       role: 'assistant',
       content: null,
@@ -358,13 +393,14 @@ export class ChatHandler {
     appSchema: AppSchema | undefined,
     customInstructions: string | undefined,
     safetySettings: SafetySettings | undefined,
-    pinnedFileIds: string[]
+    pinnedFileIds: string[],
+    knowledgeBase: KnowledgeBase | undefined
   ): ChatCompletionMessageParam[] {
-    const schemaContext = appSchema
+    const schemaContext = appSchema 
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
     const fileTreeContext = `\nPROJECT CONTEXT (Current File Structure):\n${generateFileTreeString(fileSystem)}\n`;
-    const customInstructionsContext = customInstructions
+    const customInstructionsContext = customInstructions 
       ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
       : '';
     const guardrailsContext = safetySettings?.strictMode ? GUARDRAILS_PROMPT : '';
@@ -382,10 +418,22 @@ export class ChatHandler {
         pinnedContext = `\n### ACTIVE CONTEXT (User Pinned Files)\nThe user has explicitly pinned the following files for your reference. You do not need to use 'read_file' for these:\n\n${pinnedFilesContent}\n`;
       }
     }
+    // Inject Knowledge Base context
+    let knowledgeContext = '';
+    if (knowledgeBase && (knowledgeBase.patterns.length > 0 || knowledgeBase.repositories.length > 0)) {
+      knowledgeContext = `\n### KNOWLEDGE BASE\n`;
+      if (knowledgeBase.repositories.length > 0) {
+        knowledgeContext += `Learned Repositories: ${knowledgeBase.repositories.map(r => r.name).join(', ')}\n`;
+      }
+      if (knowledgeBase.patterns.length > 0) {
+        knowledgeContext += `Available Patterns:\n${knowledgeBase.patterns.map(p => `- ${p.name} (${p.category}): ${p.description}`).join('\n')}\n`;
+      }
+    }
     const systemMessage: ChatCompletionMessageParam = {
       role: 'system',
       content: `${PRINCIPAL_ENGINEER_PERSONA}
 ${guardrailsContext}
+${KNOWLEDGE_ENGINE_PROTOCOLS}
 ${SURGICAL_MODIFICATION_PROTOCOL}
 ${REASONING_CORE}
 ${POLYGLOT_STANDARDS}
@@ -394,6 +442,7 @@ ${customInstructionsContext}
 ${schemaContext}
 ${fileTreeContext}
 ${pinnedContext}
+${knowledgeContext}
 `
     };
     const historyMessages: ChatCompletionMessageParam[] = history.slice(-10).map(m => {

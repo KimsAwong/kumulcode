@@ -1,8 +1,9 @@
-import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema, SafetySettings } from './types';
+import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema, SafetySettings, KnowledgeBase, Pattern, RepositoryMetadata } from './types';
 import { mcpManager } from './mcp-client';
 import type { Env } from './core-utils';
 import { generateFileTreeString, extractImports, resolvePath } from './utils';
-export type ToolResult = WeatherResult | { content: string } | ErrorResult | { schema: AppSchema };
+import { RepositoryLearner } from './repository-learner';
+export type ToolResult = WeatherResult | { content: string } | ErrorResult | { schema: AppSchema } | { knowledgeBase: KnowledgeBase };
 interface SerpApiResponse {
   knowledge_graph?: { title?: string; description?: string; source?: { link?: string } };
   answer_box?: { answer?: string; snippet?: string; title?: string; link?: string };
@@ -138,6 +139,51 @@ const customTools = [
           multiselect: { type: 'boolean', description: 'Allow selecting multiple options (optional).' }
         },
         required: ['question']
+      }
+    }
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'learn_repository',
+      description: 'Analyze a public GitHub repository to extract architectural patterns, components, or logic. Checks licenses and detects frameworks.',
+      parameters: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: 'The GitHub repository URL (e.g., https://github.com/owner/repo)' },
+          focus: { type: 'string', description: 'Optional focus area (e.g., "auth logic", "component structure")' }
+        },
+        required: ['url']
+      }
+    }
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'manage_knowledge',
+      description: 'Manage the Knowledge Base. Save extracted patterns or update repository metadata.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: {
+            type: 'string',
+            enum: ['add_pattern', 'remove_pattern', 'add_repo', 'remove_repo'],
+            description: 'The action to perform.'
+          },
+          pattern: {
+            type: 'object',
+            description: 'The Pattern object to add (required for add_pattern).'
+          },
+          repository: {
+            type: 'object',
+            description: 'The RepositoryMetadata object to add (required for add_repo).'
+          },
+          id: {
+            type: 'string',
+            description: 'The ID of the pattern or repo to remove.'
+          }
+        },
+        required: ['action']
       }
     }
   }
@@ -330,9 +376,10 @@ export async function executeTool(
   args: Record<string, unknown>,
   context?: { 
     files: Record<string, FileSystemItem>, 
-    schema?: AppSchema,
+    schema?: AppSchema, 
     env?: Env,
-    safetySettings?: SafetySettings
+    safetySettings?: SafetySettings,
+    knowledgeBase?: KnowledgeBase
   }
 ): Promise<ToolResult> {
   try {
@@ -433,7 +480,7 @@ export async function executeTool(
           if (!newSchema) return { error: 'Schema object required for replace' };
           return { 
             content: 'Schema replaced successfully',
-            schema: newSchema
+            schema: newSchema 
           };
         }
         if (action === 'update') {
@@ -449,7 +496,7 @@ export async function executeTool(
           const updatedSchema = deepMerge(currentSchema, newSchema);
           return { 
             content: 'Schema updated successfully',
-            schema: updatedSchema
+            schema: updatedSchema 
           };
         }
         return { error: `Unknown action: ${action}` };
@@ -501,11 +548,11 @@ export async function executeTool(
             const resolvedNoExt = resolved.replace(/\.[^/.]+$/, "");
             if (resolvedNoExt === targetPathNoExt) {
               dependents.push(filePath);
-              break; 
+              break;
             }
           }
         });
-        return {
+        return { 
           content: JSON.stringify({
             file: targetPath,
             dependencies,
@@ -516,6 +563,53 @@ export async function executeTool(
       case 'ask_clarification': {
         const q = args.question as string;
         return { content: `Asked user: "${q}"` };
+      }
+      case 'learn_repository': {
+        const url = args.url as string;
+        if (!url) return { error: 'URL is required' };
+        const learner = new RepositoryLearner();
+        try {
+          const result = await learner.analyzeRepository(url);
+          return { content: result.context };
+        } catch (error) {
+          return { error: `Failed to learn repository: ${error instanceof Error ? error.message : 'Unknown error'}` };
+        }
+      }
+      case 'manage_knowledge': {
+        if (!context || !context.knowledgeBase) {
+          return { error: 'Knowledge Base context not available' };
+        }
+        const action = args.action as string;
+        const kb = { ...context.knowledgeBase };
+        if (action === 'add_pattern') {
+          const pattern = args.pattern as Pattern;
+          if (!pattern) return { error: 'Pattern object required' };
+          pattern.id = pattern.id || crypto.randomUUID();
+          kb.patterns = [...kb.patterns, pattern];
+          return { content: `Pattern "${pattern.name}" added.`, knowledgeBase: kb };
+        }
+        if (action === 'remove_pattern') {
+          const id = args.id as string;
+          if (!id) return { error: 'Pattern ID required' };
+          kb.patterns = kb.patterns.filter(p => p.id !== id);
+          return { content: `Pattern removed.`, knowledgeBase: kb };
+        }
+        if (action === 'add_repo') {
+          const repo = args.repository as RepositoryMetadata;
+          if (!repo) return { error: 'Repository object required' };
+          // Check if exists
+          if (!kb.repositories.find(r => r.url === repo.url)) {
+            kb.repositories = [...kb.repositories, repo];
+          }
+          return { content: `Repository "${repo.name}" metadata stored.`, knowledgeBase: kb };
+        }
+        if (action === 'remove_repo') {
+          const url = args.id as string; // Using ID field for URL here for simplicity or assume ID is URL
+          if (!url) return { error: 'Repository URL required' };
+          kb.repositories = kb.repositories.filter(r => r.url !== url);
+          return { content: `Repository removed.`, knowledgeBase: kb };
+        }
+        return { error: `Unknown action: ${action}` };
       }
       default: {
         const content = await mcpManager.executeTool(name, args);

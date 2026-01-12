@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
-import type { AppSchema, Snapshot } from '../../worker/types';
+import type { AppSchema, Snapshot, KnowledgeBase } from '../../worker/types';
 export type FileType = 'file' | 'folder';
 export interface FileSystemItem {
   id: string;
@@ -16,6 +16,7 @@ interface VirtualFSStore {
   snapshots: Snapshot[];
   selectedFileId: string | null;
   pinnedFileIds: string[];
+  knowledgeBase?: KnowledgeBase;
   setFiles: (files: Record<string, FileSystemItem>) => void;
   setSchema: (schema: AppSchema | undefined) => void;
   setSnapshots: (snapshots: Snapshot[]) => void;
@@ -28,6 +29,7 @@ interface VirtualFSStore {
   deleteItem: (id: string) => void;
   togglePin: (id: string) => void;
   setPinnedFiles: (ids: string[]) => void;
+  setKnowledgeBase: (kb: KnowledgeBase) => void;
 }
 // Initial empty state (will be hydrated from backend)
 const initialFiles: Record<string, FileSystemItem> = {
@@ -39,6 +41,7 @@ export const useVirtualFS = create<VirtualFSStore>((set) => ({
   snapshots: [],
   selectedFileId: null,
   pinnedFileIds: [],
+  knowledgeBase: { repositories: [], patterns: [] },
   setFiles: (files) => set({ files }),
   setSchema: (schema) => set({ appSchema: schema }),
   setSnapshots: (snapshots) => set({ snapshots }),
@@ -101,10 +104,11 @@ export const useVirtualFS = create<VirtualFSStore>((set) => ({
   togglePin: (id) => set((state) => {
     const isPinned = state.pinnedFileIds.includes(id);
     return {
-      pinnedFileIds: isPinned
+      pinnedFileIds: isPinned 
         ? state.pinnedFileIds.filter(pid => pid !== id)
         : [...state.pinnedFileIds, id]
     };
   }),
   setPinnedFiles: (ids) => set({ pinnedFileIds: ids }),
+  setKnowledgeBase: (kb) => set({ knowledgeBase: kb }),
 }));

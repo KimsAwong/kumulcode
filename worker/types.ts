@@ -174,6 +174,35 @@ export interface UsageStats {
   tokenCount: number; // Estimated
   lastReset: number;
 }
+// --- Knowledge Base Definitions ---
+export interface LicenseInfo {
+  type: string; // e.g., "MIT", "Apache-2.0"
+  url?: string;
+  permissions: string[];
+  limitations: string[];
+}
+export interface Pattern {
+  id: string;
+  name: string;
+  description: string;
+  category: 'architecture' | 'component' | 'utility' | 'hook' | 'algorithm';
+  content: string; // The abstract pattern logic or code snippet
+  sourceRepo: string; // URL of the source repo
+  tags: string[];
+}
+export interface RepositoryMetadata {
+  url: string;
+  name: string;
+  description: string;
+  languages: Record<string, number>; // Language -> Bytes or Percentage
+  license?: LicenseInfo;
+  scannedAt: number;
+  defaultBranch: string;
+}
+export interface KnowledgeBase {
+  repositories: RepositoryMetadata[];
+  patterns: Pattern[];
+}
 export interface ChatState {
   messages: Message[];
   sessionId: string;
@@ -187,6 +216,7 @@ export interface ChatState {
   safetySettings: SafetySettings;
   usage: UsageStats;
   pinnedFileIds: string[]; // List of file IDs that are pinned to context
+  knowledgeBase: KnowledgeBase; // New Knowledge Base field
 }
 export interface SessionInfo {
   id: string;

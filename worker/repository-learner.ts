@@ -28,10 +28,6 @@ interface GitHubTreeResponse {
 export class RepositoryLearner {
   private baseUrl = 'https://api.github.com';
   private userAgent = 'Aether-AI-Architect';
-  private token?: string;
-  constructor(token?: string) {
-    this.token = token;
-  }
   /**
    * Parse owner and repo from a GitHub URL
    */
@@ -47,31 +43,15 @@ export class RepositoryLearner {
     }
   }
   /**
-   * Helper to create headers with optional auth
-   */
-  private getHeaders(): Record<string, string> {
-    const headers: Record<string, string> = {
-      'User-Agent': this.userAgent,
-      'Accept': 'application/vnd.github.v3+json'
-    };
-    if (this.token) {
-      headers['Authorization'] = `Bearer ${this.token}`;
-    }
-    return headers;
-  }
-  /**
    * Fetch repository metadata
    */
   async fetchRepoMetadata(url: string): Promise<RepositoryMetadata> {
     const coords = this.parseUrl(url);
     if (!coords) throw new Error('Invalid GitHub URL');
     const response = await fetch(`${this.baseUrl}/repos/${coords.owner}/${coords.repo}`, {
-      headers: this.getHeaders()
+      headers: { 'User-Agent': this.userAgent }
     });
     if (!response.ok) {
-      if (response.status === 403 || response.status === 429) {
-        throw new Error(`GitHub API rate limit exceeded. Please add a GitHub Token in Settings.`);
-      }
       throw new Error(`Failed to fetch repo metadata: ${response.statusText}`);
     }
     const data = await response.json() as GitHubRepoResponse;
@@ -93,7 +73,7 @@ export class RepositoryLearner {
   private async fetchLanguages(url: string): Promise<Record<string, number>> {
     try {
       const response = await fetch(url, {
-        headers: this.getHeaders()
+        headers: { 'User-Agent': this.userAgent }
       });
       if (!response.ok) return {};
       return await response.json();
@@ -140,7 +120,7 @@ export class RepositoryLearner {
     // Fetch recursive tree
     const treeUrl = `${this.baseUrl}/repos/${coords.owner}/${coords.repo}/git/trees/${metadata.defaultBranch}?recursive=1`;
     const treeResponse = await fetch(treeUrl, {
-      headers: this.getHeaders()
+      headers: { 'User-Agent': this.userAgent }
     });
     if (!treeResponse.ok) {
       throw new Error('Failed to fetch repository tree');
@@ -155,14 +135,14 @@ export class RepositoryLearner {
     // Also look for some source files to understand patterns (limit to a few)
     const sourceFiles = treeData.tree
       .filter(item => item.type === 'blob' && (
-        item.path.endsWith('.tsx') ||
-        item.path.endsWith('.ts') ||
+        item.path.endsWith('.tsx') || 
+        item.path.endsWith('.ts') || 
         item.path.endsWith('.py') ||
         item.path.endsWith('.rs') ||
         item.path.endsWith('.go')
       ))
       .slice(0, 5); // Limit to 5 source files to avoid context overflow
-    const filesToFetch = treeData.tree.filter(item =>
+    const filesToFetch = treeData.tree.filter(item => 
       item.type === 'blob' && keyFiles.includes(item.path.split('/').pop() || '')
     ).concat(sourceFiles);
     let context = `REPOSITORY ANALYSIS: ${metadata.name}\n`;
@@ -182,8 +162,6 @@ export class RepositoryLearner {
         // Use raw content URL if possible, or API blob
         // API blob returns base64, raw is easier if public
         const rawUrl = `https://raw.githubusercontent.com/${coords.owner}/${coords.repo}/${metadata.defaultBranch}/${file.path}`;
-        // Note: Raw content doesn't need auth usually if public, but if private repo support is added later, we'd need API
-        // For now, try raw first, fallback to API if needed (though API has size limits)
         const contentResponse = await fetch(rawUrl);
         if (contentResponse.ok) {
           const text = await contentResponse.text();

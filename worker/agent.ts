@@ -92,7 +92,11 @@ export class ChatAgent extends Agent<Env, ChatState> {
       tokenCount: 0,
       lastReset: Date.now()
     },
-    pinnedFileIds: []
+    pinnedFileIds: [],
+    knowledgeBase: {
+      repositories: [],
+      patterns: []
+    }
   };
   /**
    * Helper: Compare semver strings
@@ -134,7 +138,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
     const appliedMigrationIds = initialSchemaVersion.appliedMigrations || [];
     const currentSchemaVersion = initialSchemaVersion.currentVersion || "0.0.0";
     // Filter and sort applicable migrations
-    const migrationsToApply = ALL_MIGRATIONS.filter(migration =>
+    const migrationsToApply = ALL_MIGRATIONS.filter(migration => 
       !appliedMigrationIds.includes(migration.id) &&
       this.isVersionOlder(currentSchemaVersion, migration.fromVersion) &&
       !this.isVersionOlder(CURRENT_SCHEMA_VERSION, migration.toVersion) // Don't apply future migrations
@@ -229,6 +233,10 @@ export class ChatAgent extends Agent<Env, ChatState> {
     // Ensure pinnedFileIds exists
     if (!this.state.pinnedFileIds) {
       updates.pinnedFileIds = [];
+    }
+    // Ensure knowledgeBase exists
+    if (!this.state.knowledgeBase) {
+      updates.knowledgeBase = { repositories: [], patterns: [] };
     }
     // Apply Schema Migrations
     const schemaToMigrate = updates.appSchema || this.state.appSchema;
@@ -352,6 +360,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
       const customInstructions = this.state.customInstructions;
       const safetySettings = this.state.safetySettings;
       const pinnedFileIds = this.state.pinnedFileIds || [];
+      const knowledgeBase = this.state.knowledgeBase;
       if (stream) {
         const { readable, writable } = new TransformStream();
         const writer = writable.getWriter();
@@ -368,6 +377,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
               customInstructions,
               safetySettings,
               pinnedFileIds,
+              knowledgeBase,
               (chunk: string) => {
                 try {
                   this.setState({
@@ -387,7 +397,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
               isProcessing: false,
               streamingMessage: '',
               files: workingFiles,
-              appSchema: response.newSchema || this.state.appSchema
+              appSchema: response.newSchema || this.state.appSchema,
+              knowledgeBase: response.newKnowledgeBase || this.state.knowledgeBase
             });
           } catch (error: any) {
             console.error('Streaming error:', error);
@@ -427,7 +438,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
         currentSchema,
         customInstructions,
         safetySettings,
-        pinnedFileIds
+        pinnedFileIds,
+        knowledgeBase
       );
       const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
       this.setState({
@@ -435,7 +447,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
         messages: [...this.state.messages, assistantMessage],
         isProcessing: false,
         files: workingFiles,
-        appSchema: response.newSchema || this.state.appSchema
+        appSchema: response.newSchema || this.state.appSchema,
+        knowledgeBase: response.newKnowledgeBase || this.state.knowledgeBase
       });
       return Response.json({
         success: true,
@@ -519,7 +532,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
     // Log system message to inform AI of the manual override
     const targetNames = schema.targets?.map(t => t.name).join(', ') || 'None';
     const constraintCount = schema.constraints?.length || 0;
-    const systemMsg = createMessage('system',
+    const systemMsg = createMessage('system', 
       `User manually updated the App Schema.\nTargets: ${targetNames}\nConstraints: ${constraintCount} defined.\n\nYou must respect these new settings in future generations.`
     );
     this.setState({
