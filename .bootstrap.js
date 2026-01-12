@@ -93,7 +93,9 @@ function runSetupCommands() {
     "bun add @radix-ui/react-dialog",
     "bun add cmdk",
     "bun add recharts",
-    "bun add lucide-react"
+    "bun add lucide-react",
+    "bun install react-syntax-highlighter",
+    "bun install @codesandbox/sandpack-react"
 ];
     
     if (commands.length === 0) {
