@@ -560,7 +560,7 @@ function Dashboard() {
             <UserIcon className="w-4 h-4" />
             {user?.name}
           </div>
-          <button
+          <button 
             onClick={() => signOut()}
             className="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
           >
@@ -763,6 +763,116 @@ export default function App() {
   );
 }`
   },
+  // apps/mobile (Expo)
+  'apps-mobile': { id: 'apps-mobile', name: 'mobile', type: 'folder', parentId: 'apps', isOpen: true },
+  'apps-mobile-pkg': {
+    id: 'apps-mobile-pkg',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'apps-mobile',
+    content: JSON.stringify({
+      "name": "mobile",
+      "version": "0.0.0",
+      "private": true,
+      "scripts": {
+        "start": "expo start",
+        "android": "expo start --android",
+        "ios": "expo start --ios"
+      },
+      "dependencies": {
+        "expo": "~50.0.0",
+        "react-native": "0.73.0",
+        "react": "18.2.0",
+        "ui": "*"
+      }
+    }, null, 2)
+  },
+  'apps-mobile-app': {
+    id: 'apps-mobile-app',
+    name: 'App.tsx',
+    type: 'file',
+    parentId: 'apps-mobile',
+    content: `import React from 'react';
+import { Text, View } from 'react-native';
+export default function App() {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text>Mobile App (Expo)</Text>
+    </View>
+  );
+}`
+  },
+  // apps/desktop (Electron)
+  'apps-desktop': { id: 'apps-desktop', name: 'desktop', type: 'folder', parentId: 'apps', isOpen: true },
+  'apps-desktop-pkg': {
+    id: 'apps-desktop-pkg',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'apps-desktop',
+    content: JSON.stringify({
+      "name": "desktop",
+      "version": "0.0.0",
+      "main": "main.js",
+      "scripts": {
+        "start": "electron ."
+      },
+      "devDependencies": {
+        "electron": "^28.0.0"
+      }
+    }, null, 2)
+  },
+  'apps-desktop-main': {
+    id: 'apps-desktop-main',
+    name: 'main.js',
+    type: 'file',
+    parentId: 'apps-desktop',
+    content: `const { app, BrowserWindow } = require('electron')
+const createWindow = () => {
+  const win = new BrowserWindow({
+    width: 800,
+    height: 600
+  })
+  win.loadFile('index.html')
+}
+app.whenReady().then(() => {
+  createWindow()
+})`
+  },
+  // apps/api (Node/Express)
+  'apps-api': { id: 'apps-api', name: 'api', type: 'folder', parentId: 'apps', isOpen: true },
+  'apps-api-pkg': {
+    id: 'apps-api-pkg',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'apps-api',
+    content: JSON.stringify({
+      "name": "api",
+      "version": "0.0.0",
+      "scripts": {
+        "start": "node index.js",
+        "dev": "nodemon index.js"
+      },
+      "dependencies": {
+        "express": "^4.18.2",
+        "cors": "^2.8.5"
+      }
+    }, null, 2)
+  },
+  'apps-api-index': {
+    id: 'apps-api-index',
+    name: 'index.js',
+    type: 'file',
+    parentId: 'apps-api',
+    content: `const express = require('express');
+const app = express();
+const port = 3000;
+app.get('/', (req, res) => {
+  res.json({ message: 'Hello from API' });
+});
+app.listen(port, () => {
+  console.log(\`API running on port \${port}\`);
+});`
+  },
   // packages/ui
   'packages-ui': { id: 'packages-ui', name: 'ui', type: 'folder', parentId: 'packages', isOpen: true },
   'packages-ui-pkg': {
@@ -796,7 +906,7 @@ export * from './Button';`
     content: `import React from 'react';
 export const Button = ({ children, onClick }: { children: React.ReactNode, onClick?: () => void }) => {
   return (
-    <button 
+    <button
       onClick={onClick}
       style={{ padding: '8px 16px', background: 'blue', color: 'white', borderRadius: '4px' }}
     >
@@ -809,7 +919,7 @@ export const Button = ({ children, onClick }: { children: React.ReactNode, onCli
 const MONOREPO_STARTER_SCHEMA: AppSchema = {
   metadata: {
     name: "Monorepo Starter",
-    description: "Multi-package workspace with shared UI library",
+    description: "Multi-platform workspace (Web, Mobile, Desktop, API)",
     version: "0.1.0"
   },
   navigation: {
@@ -817,14 +927,17 @@ const MONOREPO_STARTER_SCHEMA: AppSchema = {
   },
   components: [],
   backend: {
-    endpoints: []
+    endpoints: [
+      { method: "GET", path: "/", description: "API Health Check" }
+    ]
   },
   database: {
     models: []
   },
   features: [
     { name: "Workspaces", description: "Yarn/NPM/Bun workspaces configuration", status: "completed", priority: "high" },
-    { name: "Shared UI", description: "Isolated UI component package", status: "completed", priority: "high" }
+    { name: "Shared UI", description: "Isolated UI component package", status: "completed", priority: "high" },
+    { name: "Multi-Platform", description: "Web, Mobile, and Desktop apps configured", status: "completed", priority: "high" }
   ]
 };
 export const TEMPLATES: Record<string, ProjectTemplate> = {
@@ -845,7 +958,7 @@ export const TEMPLATES: Record<string, ProjectTemplate> = {
   'monorepo-starter': {
     id: 'monorepo-starter',
     name: 'Monorepo Starter',
-    description: 'Multi-package workspace with shared UI library',
+    description: 'Multi-platform workspace (Web, Mobile, Desktop, API)',
     files: MONOREPO_STARTER_FILES,
     schema: MONOREPO_STARTER_SCHEMA
   }

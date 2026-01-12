@@ -118,36 +118,40 @@ export function ProjectInfoDialog({
             <Activity className="w-4 h-4 text-indigo-500" />
             Project Velocity
           </h4>
-          <div className="h-40 w-full border rounded-lg bg-card/50 p-2 overflow-hidden">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={activityData}>
-                <defs>
-                  <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <Area
-                  type="monotone"
-                  dataKey="value"
-                  stroke="#6366f1"
-                  fillOpacity={1}
-                  fill="url(#velocityGradient)"
-                  strokeWidth={2}
-                />
-                <RechartsTooltip
-                  contentStyle={{
-                    backgroundColor: 'rgba(0,0,0,0.8)',
-                    border: 'none',
-                    borderRadius: '8px',
-                    color: '#fff',
-                    fontSize: '12px'
-                  }}
-                  itemStyle={{ color: '#fff' }}
-                  cursor={{ stroke: 'rgba(255,255,255,0.2)' }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+          {/* Added min-w-0 to prevent flex collapse issues with Recharts */}
+          <div className="h-40 w-full border rounded-lg bg-card/50 p-2 overflow-hidden min-w-0">
+            {/* Only render chart when open to ensure dimensions are calculated */}
+            {open && (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={activityData}>
+                  <defs>
+                    <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <Area
+                    type="monotone"
+                    dataKey="value"
+                    stroke="#6366f1"
+                    fillOpacity={1}
+                    fill="url(#velocityGradient)"
+                    strokeWidth={2}
+                  />
+                  <RechartsTooltip
+                    contentStyle={{
+                      backgroundColor: 'rgba(0,0,0,0.8)',
+                      border: 'none',
+                      borderRadius: '8px',
+                      color: '#fff',
+                      fontSize: '12px'
+                    }}
+                    itemStyle={{ color: '#fff' }}
+                    cursor={{ stroke: 'rgba(255,255,255,0.2)' }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
         <div className="space-y-3 pt-4 border-t">
