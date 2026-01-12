@@ -1,18 +1,22 @@
 import React from 'react';
-import Editor, { OnMount } from '@monaco-editor/react';
+import Editor, { DiffEditor, OnMount } from '@monaco-editor/react';
 import { useTheme } from '@/hooks/use-theme';
 import { Loader2 } from 'lucide-react';
 interface CodeEditorProps {
   code: string;
+  originalCode?: string;
   language?: string;
   onChange?: (value: string | undefined) => void;
   readOnly?: boolean;
+  viewMode?: 'code' | 'diff';
 }
 export function CodeEditor({
   code,
+  originalCode = '',
   language = 'typescript',
   onChange,
-  readOnly = false
+  readOnly = false,
+  viewMode = 'code'
 }: CodeEditorProps) {
   const { isDark } = useTheme();
   const handleEditorDidMount: OnMount = (editor, monaco) => {
@@ -31,9 +35,34 @@ export function CodeEditor({
       formatOnPaste: true,
       formatOnType: true,
     });
-    // Define custom themes if needed, or rely on built-ins
-    // Monaco comes with 'vs' (light) and 'vs-dark' (dark)
   };
+  if (viewMode === 'diff') {
+    return (
+      <div className="h-full w-full relative group">
+        <DiffEditor
+          height="100%"
+          language={language}
+          original={originalCode}
+          modified={code}
+          theme={isDark ? 'vs-dark' : 'light'}
+          options={{
+            readOnly: true, // Diff view is usually read-only for comparison
+            renderSideBySide: true,
+            minimap: { enabled: false },
+            scrollBeyondLastLine: false,
+            fontSize: 14,
+            fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+          }}
+          loading={
+            <div className="flex items-center justify-center h-full text-muted-foreground gap-2">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              <span>Loading diff...</span>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
   return (
     <div className="h-full w-full relative group">
       <Editor

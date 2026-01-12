@@ -119,3 +119,9 @@ export interface Tool {
     required: string[];
   };
 }
+export interface PresenceInfo {
+  id: string;
+  name: string;
+  color: string;
+  lastActive: number;
+}

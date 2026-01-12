@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,6 +9,9 @@ import { chatService } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { toast } from 'sonner';
 import { ProjectInfoDialog } from './ProjectInfoDialog';
+import { usePresence } from '@/lib/presence';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 interface WorkspaceHeaderProps {
   title: string;
   onRename: (newTitle: string) => Promise<void>;
@@ -16,6 +19,7 @@ interface WorkspaceHeaderProps {
   isSaving?: boolean;
 }
 export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: WorkspaceHeaderProps) {
+  const { projectId } = useParams();
   const [isEditing, setIsEditing] = useState(false);
   const [tempTitle, setTempTitle] = useState(title);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -23,7 +27,9 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
+  const setSnapshots = useVirtualFS(s => s.setSnapshots);
   const files = useVirtualFS(s => s.files);
+  const { activeUsers } = usePresence(projectId);
   useEffect(() => {
     setTempTitle(title);
   }, [title]);
@@ -62,6 +68,7 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
       if (response.success && response.data) {
         if (response.data.files) setFiles(response.data.files);
         if (response.data.appSchema) setSchema(response.data.appSchema);
+        if (response.data.snapshots) setSnapshots(response.data.snapshots);
         toast.success('Undone last action');
       } else {
         toast.error('Failed to undo: ' + (response.error || 'Unknown error'));
@@ -76,8 +83,8 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
   return (
     <header className="h-14 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex items-center justify-between px-4 z-50">
       <div className="flex items-center gap-4 min-w-0">
-        <Link 
-          to="/" 
+        <Link
+          to="/"
           className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
           title="Back to Dashboard"
         >
@@ -96,9 +103,9 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
                 onBlur={() => handleRenameSubmit()}
                 disabled={isRenaming}
               />
-              <Button 
-                size="icon" 
-                variant="ghost" 
+              <Button
+                size="icon"
+                variant="ghost"
                 className="h-8 w-8"
                 onClick={() => handleRenameSubmit()}
                 disabled={isRenaming}
@@ -107,7 +114,7 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
               </Button>
             </div>
           ) : (
-            <div 
+            <div
               className="group flex items-center gap-2 cursor-pointer hover:bg-accent/50 px-2 py-1 rounded-md transition-colors min-w-0"
               onClick={() => setIsEditing(true)}
             >
@@ -126,6 +133,32 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
         </div>
       </div>
       <div className="flex items-center gap-2">
+        {/* Presence Avatars */}
+        {activeUsers.length > 0 && (
+          <div className="flex items-center -space-x-2 mr-2">
+            <TooltipProvider>
+              {activeUsers.slice(0, 3).map((user) => (
+                <Tooltip key={user.id}>
+                  <TooltipTrigger asChild>
+                    <Avatar className={cn("w-7 h-7 border-2 border-background ring-1 ring-border", user.color)}>
+                      <AvatarFallback className="text-[10px] text-white bg-transparent">
+                        {user.name.slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>{user.name}</p>
+                  </TooltipContent>
+                </Tooltip>
+              ))}
+              {activeUsers.length > 3 && (
+                <div className="w-7 h-7 rounded-full bg-muted border-2 border-background flex items-center justify-center text-[10px] font-medium text-muted-foreground ring-1 ring-border z-10">
+                  +{activeUsers.length - 3}
+                </div>
+              )}
+            </TooltipProvider>
+          </div>
+        )}
         <Button
           variant="ghost"
           size="sm"
@@ -148,18 +181,18 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
           <span className="hidden sm:inline text-xs">Undo</span>
         </Button>
         <div className="h-4 w-px bg-border mx-1" />
-        <Button 
-          variant="outline" 
-          size="sm" 
+        <Button
+          variant="outline"
+          size="sm"
           className="h-8 gap-2 hidden sm:flex"
           onClick={onDownload}
         >
           <Download className="w-3.5 h-3.5" />
           <span className="text-xs">Export</span>
         </Button>
-        <Button 
-          variant="ghost" 
-          size="icon" 
+        <Button
+          variant="ghost"
+          size="icon"
           className="h-8 w-8 sm:hidden"
           onClick={onDownload}
           title="Export Project"
@@ -168,8 +201,8 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
         </Button>
         <ThemeToggle className="relative top-0 right-0" />
       </div>
-      <ProjectInfoDialog 
-        open={isInfoOpen} 
+      <ProjectInfoDialog
+        open={isInfoOpen}
         onOpenChange={setIsInfoOpen}
         title={title}
         files={files}

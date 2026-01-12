@@ -241,6 +241,7 @@ export function ChatPanel() {
   // Zustand selectors
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
+  const setSnapshots = useVirtualFS(s => s.setSnapshots);
   // Check for error logs efficiently
   const hasErrors = useLogStore(s => s.logs.some(l => l.method === 'error'));
   useEffect(() => {
@@ -266,10 +267,13 @@ export function ChatPanel() {
         if (response.data.appSchema) {
           setSchema(response.data.appSchema);
         }
+        if (response.data.snapshots) {
+          setSnapshots(response.data.snapshots);
+        }
       }
     };
     loadMessages();
-  }, [setFiles, setSchema]);
+  }, [setFiles, setSchema, setSnapshots]);
   const handleSubmit = async (e?: React.FormEvent, customContent?: string) => {
     e?.preventDefault();
     const contentToSend = customContent || input.trim();
@@ -310,6 +314,9 @@ export function ChatPanel() {
         }
         if (response.data.appSchema) {
           setSchema(response.data.appSchema);
+        }
+        if (response.data.snapshots) {
+          setSnapshots(response.data.snapshots);
         }
       }
     } catch (error) {
