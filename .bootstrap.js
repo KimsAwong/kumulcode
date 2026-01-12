@@ -92,7 +92,8 @@ function runSetupCommands() {
     "bun add @monaco-editor/react",
     "bun add @radix-ui/react-dialog",
     "bun add cmdk",
-    "bun add recharts"
+    "bun add recharts",
+    "bun add lucide-react"
 ];
     
     if (commands.length === 0) {
