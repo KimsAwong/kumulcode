@@ -161,6 +161,18 @@ ASSET & MEDIA PROTOCOLS:
    - Example: \`https://placehold.co/600x400/e2e8f0/475569?text=Feature+Preview\`
 4. **Autonomy**: You are authorized to generate assets without asking for permission if it enhances the UI.
 `;
+const SCAFFOLDING_PROTOCOL = `
+SCAFFOLDING PROTOCOL:
+When asked to SCAFFOLD or 'Scaffold Project':
+1. **ANALYSIS**: Iterate through \`appSchema.components\`, \`appSchema.backend.endpoints\`, and \`appSchema.database.models\`.
+2. **VERIFICATION**: Check if the corresponding file exists in the \`fileSystem\` (using the \`path\` property or inferring it).
+3. **EXECUTION**: For every MISSING element:
+   - Generate the file immediately using \`manage_file\`.
+   - For Components: Ensure props match the schema definition. Use the description for logic.
+   - For Endpoints: Ensure method and path match. Implement basic logic based on description.
+   - For Models: Ensure fields match.
+4. **REPORTING**: List the files created. Do not overwrite existing files unless explicitly asked.
+`;
 /**
  * ChatHandler - Handles all chat-related operations
  */
@@ -427,11 +439,11 @@ export class ChatHandler {
     pinnedFileIds: string[],
     knowledgeBase: KnowledgeBase | undefined
   ): ChatCompletionMessageParam[] {
-    const schemaContext = appSchema 
+    const schemaContext = appSchema
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
     const fileTreeContext = `\nPROJECT CONTEXT (Current File Structure):\n${generateFileTreeString(fileSystem)}\n`;
-    const customInstructionsContext = customInstructions 
+    const customInstructionsContext = customInstructions
       ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
       : '';
     const guardrailsContext = safetySettings?.strictMode ? GUARDRAILS_PROMPT : '';
@@ -470,6 +482,7 @@ ${SURGICAL_MODIFICATION_PROTOCOL}
 ${REASONING_CORE}
 ${POLYGLOT_STANDARDS}
 ${ASSET_PROTOCOLS}
+${SCAFFOLDING_PROTOCOL}
 ${CODING_RULES}
 ${customInstructionsContext}
 ${schemaContext}
