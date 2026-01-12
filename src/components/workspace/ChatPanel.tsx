@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Paperclip, Mic, Bug, Loader2, HelpCircle, Sparkles, Zap, Layers, Layout } from 'lucide-react';
+import { Send, Bot, User, Paperclip, Mic, Bug, Loader2, HelpCircle, Sparkles, Zap, Layers, Layout, AlertTriangle, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -107,6 +107,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
   // Check for error logs efficiently
   const hasErrors = useLogStore(s => s.logs.some(l => l.method === 'error'));
+  const logs = useLogStore(s => s.logs);
+  const clearLogs = useLogStore(s => s.clearLogs);
   // Memoized submit handler to prevent useEffect dependency churn
   const handleSubmit = useCallback(async (e?: React.FormEvent, customContent?: string) => {
     e?.preventDefault();
@@ -219,6 +221,15 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
     setInput(suggestion);
     // Optional: auto-submit
     // handleSubmit(undefined, suggestion);
+  };
+  const handleAutoFix = () => {
+    const errorLogs = logs.filter(l => l.method === 'error');
+    if (errorLogs.length === 0) return;
+    const logContext = errorLogs.map(l => `[${l.method.toUpperCase()}] ${l.data.join(' ')}`).join('\n');
+    const prompt = `I've detected the following runtime errors in the application. Please analyze them and fix the code:\n\n${logContext}`;
+    handleSubmit(undefined, prompt);
+    // Optionally clear logs after sending, but keeping them might be useful until fixed
+    // clearLogs(); 
   };
   // Check if the last message is a clarification request
   const lastMessage = messages[messages.length - 1];
@@ -351,7 +362,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                       )}
                       {/* Render Clarification Card if it's the last message and has the tool call */}
                       {msg === lastMessage && clarificationCall && (
-                        <ClarificationCard 
+                        <ClarificationCard
                           args={clarificationCall.arguments as unknown as ClarificationArgs}
                           onAnswer={(answer) => handleSubmit(undefined, answer)}
                         />
@@ -407,7 +418,33 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
         </div>
       </ScrollArea>
       <div className="p-4 bg-background/80 backdrop-blur-md border-t relative z-20">
-        <div className="max-w-3xl mx-auto relative">
+        <div className="max-w-3xl mx-auto relative space-y-2">
+          {/* Runtime Error Banner */}
+          <AnimatePresence>
+            {hasErrors && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 10 }}
+                className="flex items-center justify-between p-2.5 bg-red-500/10 border border-red-500/20 rounded-lg text-sm"
+              >
+                <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+                  <AlertTriangle className="w-4 h-4" />
+                  <span className="font-medium">Runtime Errors Detected</span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs gap-1.5 border-red-500/30 hover:bg-red-500/10 hover:text-red-600"
+                  onClick={handleAutoFix}
+                  disabled={isTyping}
+                >
+                  <Wrench className="w-3 h-3" />
+                  Auto-Fix
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <form onSubmit={handleSubmit} className="relative flex items-end gap-2 bg-muted/50 p-2 rounded-xl border focus-within:ring-1 focus-within:ring-ring focus-within:border-ring transition-all shadow-sm">
             <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground hover:text-foreground shrink-0">
               <Paperclip className="w-4 h-4" />
@@ -426,10 +463,10 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button 
-                        type="button" 
-                        size="icon" 
-                        variant="ghost" 
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
                         className={cn(
                           "h-9 w-9 transition-colors",
                           attachDebug ? "text-red-500 bg-red-500/10 hover:bg-red-500/20" : "text-muted-foreground hover:text-red-500"

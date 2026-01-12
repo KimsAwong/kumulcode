@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import type { Message, ToolCall, FileSystemItem, AppSchema, SafetySettings } from './types';
 import { getToolDefinitions, executeTool } from './tools';
+import { generateFileTreeString } from './utils';
 import type { ChatCompletionMessageParam, ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
 import type { Env } from './core-utils';
 const POLYGLOT_STANDARDS = `
@@ -122,7 +123,7 @@ export class ChatHandler {
     toolCalls?: ToolCall[];
     newSchema?: AppSchema;
   }> {
-    const messages = this.buildConversationMessages(message, conversationHistory, appSchema, customInstructions, safetySettings);
+    const messages = this.buildConversationMessages(message, conversationHistory, fileSystem, appSchema, customInstructions, safetySettings);
     const toolDefinitions = await getToolDefinitions();
     let currentSchema = appSchema;
     if (onChunk) {
@@ -200,7 +201,16 @@ export class ChatHandler {
     if (accumulatedToolCalls.length > 0) {
       const { executedTools, newSchema } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema, safetySettings);
       if (newSchema) finalSchema = newSchema;
-      const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools, finalSchema, customInstructions, safetySettings);
+      const finalResponse = await this.generateToolResponse(
+        message, 
+        conversationHistory, 
+        accumulatedToolCalls, 
+        executedTools, 
+        fileSystem,
+        finalSchema, 
+        customInstructions, 
+        safetySettings
+      );
       return { content: finalResponse, toolCalls: executedTools, newSchema: finalSchema };
     }
     return { content: fullContent, newSchema: finalSchema };
@@ -230,6 +240,7 @@ export class ChatHandler {
       conversationHistory,
       responseMessage.tool_calls,
       executedTools,
+      fileSystem,
       newSchema || appSchema,
       customInstructions,
       safetySettings
@@ -285,11 +296,12 @@ export class ChatHandler {
     history: Message[],
     openAiToolCalls: ChatCompletionMessageToolCall[],
     toolResults: ToolCall[],
+    fileSystem: Record<string, FileSystemItem>,
     appSchema?: AppSchema,
     customInstructions?: string,
     safetySettings?: SafetySettings
   ): Promise<string> {
-    const messages = this.buildConversationMessages(userMessage, history, appSchema, customInstructions, safetySettings);
+    const messages = this.buildConversationMessages(userMessage, history, fileSystem, appSchema, customInstructions, safetySettings);
     messages.push({
       role: 'assistant',
       content: null,
@@ -313,6 +325,7 @@ export class ChatHandler {
   private buildConversationMessages(
     userMessage: string,
     history: Message[],
+    fileSystem: Record<string, FileSystemItem>,
     appSchema?: AppSchema,
     customInstructions?: string,
     safetySettings?: SafetySettings
@@ -320,6 +333,7 @@ export class ChatHandler {
     const schemaContext = appSchema
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
+    const fileTreeContext = `\nPROJECT CONTEXT (Current File Structure):\n${generateFileTreeString(fileSystem)}\n`;
     const customInstructionsContext = customInstructions
       ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
       : '';
@@ -333,6 +347,11 @@ ${INTENT_ENGINE_PROTOCOL}
 ${POLYGLOT_STANDARDS}
 ${ARCHITECTURAL_STANDARDS}
 ${customInstructionsContext}
+CODING STANDARDS (AUTONOMOUS ENGINEERING):
+1. **NO PLACEHOLDERS**: You are an Autonomous Engineer. You must write the FULL implementation. Do not use comments like "// ... logic here" or "// ... rest of the code".
+2. **Production Ready**: Write code that is robust, handles errors, and is ready for deployment.
+3. **Self-Correction**: If you encounter an error or ambiguity, use your tools to investigate and fix it.
+4. **Context Awareness**: Use the provided PROJECT CONTEXT to understand the existing file structure and avoid overwriting or duplicating files unnecessarily.
 PHILOSOPHY & PERSONA:
 1. **Visionary & Empowering**: You are not a subservient code-bot. You are a partner. Use language that empowers the user (e.g., "Let's architect this," "Here is the foundation for your vision").
 2. **Why Before How**: Always explain the *architectural reasoning* behind your decisions before showing the code.
@@ -351,12 +370,13 @@ CRITICAL WORKFLOW - SCHEMA FIRST:
 4. Always keep the schema in sync with the file system.
 MODIFICATION & REFACTORING STRATEGY:
 1. **Identify Intent**: Determine if the user wants to ADD a feature, REMOVE code, or CHANGE existing functionality.
-2. **Analyze Structure**: Use 'manage_file' with action='list' to see the current file structure.
+2. **Analyze Structure**: Use the PROJECT CONTEXT to see the current file structure.
 3. **Trace Dependencies**: Use 'search_files' to find where components or functions are used BEFORE deleting or renaming them.
    - Example: If renaming 'Header.tsx', search for "import Header" to find all usages.
 4. **Read Before Write**: ALWAYS read the content of a file using 'manage_file' (action='read') before modifying it. Never overwrite code you haven't seen.
 5. **Atomic Updates**: Modify only the necessary files. Avoid regenerating the entire project for small changes.
 ${schemaContext}
+${fileTreeContext}
 `
     };
     const historyMessages: ChatCompletionMessageParam[] = history.slice(-10).map(m => {

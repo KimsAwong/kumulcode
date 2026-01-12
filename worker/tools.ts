@@ -1,6 +1,7 @@
 import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema, SafetySettings } from './types';
 import { mcpManager } from './mcp-client';
 import type { Env } from './core-utils';
+import { generateFileTreeString } from './utils';
 export type ToolResult = WeatherResult | { content: string } | ErrorResult | { schema: AppSchema };
 interface SerpApiResponse {
   knowledge_graph?: { title?: string; description?: string; source?: { link?: string } };
@@ -195,23 +196,6 @@ function ensureDirectoryExists(files: Record<string, FileSystemItem>, path: stri
   }
   return currentParentId!;
 }
-function generateFileTree(files: Record<string, FileSystemItem>, parentId: string | null = 'root', indent = ''): string {
-  if (!files['root'] && parentId === 'root') return 'Empty project';
-  const children = Object.values(files)
-    .filter(f => f.parentId === parentId)
-    .sort((a, b) => {
-      if (a.type === b.type) return a.name.localeCompare(b.name);
-      return a.type === 'folder' ? -1 : 1;
-    });
-  let output = '';
-  for (const child of children) {
-    output += `${indent}${child.name}${child.type === 'folder' ? '/' : ''}\n`;
-    if (child.type === 'folder') {
-      output += generateFileTree(files, child.id, indent + '  ');
-    }
-  }
-  return output;
-}
 // --- Helper for Deep Merge ---
 function isObject(item: any) {
   return (item && typeof item === 'object' && !Array.isArray(item));
@@ -265,7 +249,7 @@ const formatSearchResults = (data: SerpApiResponse, query: string, numResults: n
       }
     });
   }
-  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}`
+  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}` 
     : `No results found for "${query}".`;
 };
 async function performWebSearch(query: string, apiKey: string, numResults = 5): Promise<string> {
@@ -319,8 +303,8 @@ function getFullPath(files: Record<string, FileSystemItem>, itemId: string): str
 export async function executeTool(
   name: string,
   args: Record<string, unknown>,
-  context?: {
-    files: Record<string, FileSystemItem>,
+  context?: { 
+    files: Record<string, FileSystemItem>, 
     schema?: AppSchema,
     env?: Env,
     safetySettings?: SafetySettings
@@ -359,7 +343,7 @@ export async function executeTool(
         const path = args.path as string;
         const content = args.content as string;
         if (action === 'list') {
-          const tree = generateFileTree(context.files);
+          const tree = generateFileTreeString(context.files);
           return { content: `Project Files:\n${tree}` };
         }
         if (!path) return { error: 'Path is required for this action' };
@@ -414,15 +398,15 @@ export async function executeTool(
         const action = args.action as string;
         const newSchema = args.schema as AppSchema;
         if (action === 'read') {
-          return {
-            content: context.schema
-              ? JSON.stringify(context.schema, null, 2)
-              : 'No schema defined yet.'
+          return { 
+            content: context.schema 
+              ? JSON.stringify(context.schema, null, 2) 
+              : 'No schema defined yet.' 
           };
         }
         if (action === 'replace') {
           if (!newSchema) return { error: 'Schema object required for replace' };
-          return {
+          return { 
             content: 'Schema replaced successfully',
             schema: newSchema
           };
@@ -438,7 +422,7 @@ export async function executeTool(
             features: []
           };
           const updatedSchema = deepMerge(currentSchema, newSchema);
-          return {
+          return { 
             content: 'Schema updated successfully',
             schema: updatedSchema
           };
