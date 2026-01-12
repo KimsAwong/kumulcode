@@ -63,7 +63,7 @@
     "eslint-import-resolver-typescript": "^4.4.4",
     "eslint-plugin-import": "^2.32.0",
     "file-saver": "^2.0.5",
-    "framer-motion": "^12.26.1",
+    "framer-motion": "^12.23.0",
     "hono": "^4.8.5",
     "immer": "^10.1.1",
     "input-otp": "^1.4.2",
