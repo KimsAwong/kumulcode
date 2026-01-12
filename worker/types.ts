@@ -203,6 +203,9 @@ export interface KnowledgeBase {
   repositories: RepositoryMetadata[];
   patterns: Pattern[];
 }
+export interface UserSettings {
+  gitHubToken?: string;
+}
 export interface ChatState {
   messages: Message[];
   sessionId: string;
@@ -217,6 +220,7 @@ export interface ChatState {
   usage: UsageStats;
   pinnedFileIds: string[]; // List of file IDs that are pinned to context
   knowledgeBase: KnowledgeBase; // New Knowledge Base field
+  userSettings: UserSettings; // User-specific settings (e.g. tokens)
 }
 export interface SessionInfo {
   id: string;

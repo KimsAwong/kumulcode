@@ -1,6 +1,6 @@
 import { Agent } from 'agents';
 import type { Env } from './core-utils';
-import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings, Migration, KnowledgeBase } from './types';
+import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings, Migration, KnowledgeBase, UserSettings } from './types';
 import { ChatHandler } from './chat';
 import { API_RESPONSES } from './config';
 import { createMessage, createStreamResponse, createEncoder } from './utils';
@@ -95,8 +95,37 @@ export class ChatAgent extends Agent<Env, ChatState> {
     pinnedFileIds: [],
     knowledgeBase: {
       repositories: [],
-      patterns: []
-    }
+      patterns: [
+        {
+          id: 'pattern-auth-context',
+          name: 'React Auth Context',
+          description: 'A robust authentication context provider with TypeScript support, loading states, and mock implementation.',
+          category: 'component',
+          content: `import React, { createContext, useContext, useState, useEffect } from 'react';\n\ninterface User { id: string; name: string; email: string; }\ninterface AuthState { user: User | null; isLoading: boolean; login: (email: string) => Promise<void>; logout: () => void; }\n\nconst AuthContext = createContext<AuthState | undefined>(undefined);\n\nexport function AuthProvider({ children }: { children: React.ReactNode }) {\n  const [user, setUser] = useState<User | null>(null);\n  const [isLoading, setIsLoading] = useState(true);\n\n  useEffect(() => {\n    // Check local storage or session\n    const stored = localStorage.getItem('user');\n    if (stored) setUser(JSON.parse(stored));\n    setIsLoading(false);\n  }, []);\n\n  const login = async (email: string) => {\n    setIsLoading(true);\n    // Mock login delay\n    await new Promise(r => setTimeout(r, 1000));\n    const newUser = { id: '1', name: 'User', email };\n    setUser(newUser);\n    localStorage.setItem('user', JSON.stringify(newUser));\n    setIsLoading(false);\n  };\n\n  const logout = () => {\n    setUser(null);\n    localStorage.removeItem('user');\n  };\n\n  return <AuthContext.Provider value={{ user, isLoading, login, logout }}>{children}</AuthContext.Provider>;\n}\n\nexport const useAuth = () => {\n  const context = useContext(AuthContext);\n  if (!context) throw new Error('useAuth must be used within AuthProvider');\n  return context;\n};`,
+          sourceRepo: 'system',
+          tags: ['react', 'auth', 'context', 'typescript']
+        },
+        {
+          id: 'pattern-fetch-wrapper',
+          name: 'Typed Fetch Wrapper',
+          description: 'A generic wrapper around the Fetch API that handles JSON parsing, error checking, and TypeScript generics.',
+          category: 'utility',
+          content: `export async function api<T>(url: string, options?: RequestInit): Promise<T> {\n  const response = await fetch(url, {\n    ...options,\n    headers: {\n      'Content-Type': 'application/json',\n      ...options?.headers,\n    },\n  });\n\n  if (!response.ok) {\n    throw new Error(\`API Error: \${response.statusText}\`);\n  }\n\n  return response.json() as Promise<T>;\n}`,
+          sourceRepo: 'system',
+          tags: ['typescript', 'api', 'fetch', 'utility']
+        },
+        {
+          id: 'pattern-use-media-query',
+          name: 'useMediaQuery Hook',
+          description: 'A React hook to programmatically check media queries for responsive design.',
+          category: 'hook',
+          content: `import { useState, useEffect } from 'react';\n\nexport function useMediaQuery(query: string): boolean {\n  const [matches, setMatches] = useState(false);\n\n  useEffect(() => {\n    const media = window.matchMedia(query);\n    if (media.matches !== matches) {\n      setMatches(media.matches);\n    }\n    const listener = () => setMatches(media.matches);\n    media.addEventListener('change', listener);\n    return () => media.removeEventListener('change', listener);\n  }, [query]);\n\n  return matches;\n}`,
+          sourceRepo: 'system',
+          tags: ['react', 'hook', 'responsive']
+        }
+      ]
+    },
+    userSettings: {}
   };
   /**
    * Helper: Compare semver strings
@@ -236,7 +265,11 @@ export class ChatAgent extends Agent<Env, ChatState> {
     }
     // Ensure knowledgeBase exists
     if (!this.state.knowledgeBase) {
-      updates.knowledgeBase = { repositories: [], patterns: [] };
+      updates.knowledgeBase = this.initialState.knowledgeBase;
+    }
+    // Ensure userSettings exists
+    if (!this.state.userSettings) {
+      updates.userSettings = {};
     }
     // Apply Schema Migrations
     const schemaToMigrate = updates.appSchema || this.state.appSchema;
@@ -364,6 +397,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
       const safetySettings = this.state.safetySettings;
       const pinnedFileIds = this.state.pinnedFileIds || [];
       const knowledgeBase = this.state.knowledgeBase;
+      const userSettings = this.state.userSettings;
       if (stream) {
         const { readable, writable } = new TransformStream();
         const writer = writable.getWriter();
@@ -381,6 +415,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
               safetySettings,
               pinnedFileIds,
               knowledgeBase,
+              userSettings,
               (chunk: string) => {
                 try {
                   this.setState({
@@ -442,7 +477,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
         customInstructions,
         safetySettings,
         pinnedFileIds,
-        knowledgeBase
+        knowledgeBase,
+        userSettings
       );
       const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
       this.setState({
@@ -560,11 +596,14 @@ export class ChatAgent extends Agent<Env, ChatState> {
     });
     return Response.json({ success: true, data: this.state });
   }
-  private handleUpdateSettings(body: { customInstructions?: string; safetySettings?: SafetySettings }): Response {
-    const { customInstructions, safetySettings } = body;
+  private handleUpdateSettings(body: { customInstructions?: string; safetySettings?: SafetySettings; userSettings?: UserSettings }): Response {
+    const { customInstructions, safetySettings, userSettings } = body;
     const updates: Partial<ChatState> = {};
     if (customInstructions !== undefined) updates.customInstructions = customInstructions;
     if (safetySettings !== undefined) updates.safetySettings = safetySettings;
+    if (userSettings !== undefined) {
+      updates.userSettings = { ...this.state.userSettings, ...userSettings };
+    }
     this.setState({ ...this.state, ...updates });
     return Response.json({
       success: true,

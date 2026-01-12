@@ -1,8 +1,8 @@
-import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema, SafetySettings, KnowledgeBase, Pattern, RepositoryMetadata } from './types';
-import { mcpManager } from './mcp-client';
-import type { Env } from './core-utils';
-import { generateFileTreeString, extractImports, resolvePath } from './utils';
-import { RepositoryLearner } from './repository-learner';
+import type { WeatherResult, ErrorResult, FileSystemItem, AppSchema, SafetySettings, KnowledgeBase, Pattern, RepositoryMetadata, UserSettings } from './types';
+import { mcpManager } from './mcp-client.ts';
+import type { Env } from './core-utils.ts';
+import { generateFileTreeString, extractImports, resolvePath } from './utils.ts';
+import { RepositoryLearner } from './repository-learner.ts';
 export type ToolResult = WeatherResult | { content: string } | ErrorResult | { schema: AppSchema } | { knowledgeBase: KnowledgeBase };
 interface SerpApiResponse {
   knowledge_graph?: { title?: string; description?: string; source?: { link?: string } };
@@ -327,7 +327,7 @@ const formatSearchResults = (data: SerpApiResponse, query: string, numResults: n
       }
     });
   }
-  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}` 
+  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}`
     : `No results found for "${query}".`;
 };
 async function performWebSearch(query: string, apiKey: string, numResults = 5): Promise<string> {
@@ -364,7 +364,7 @@ async function fetchWebContent(url: string): Promise<string> {
     if (!contentType.includes('text/')) throw new Error('Unsupported content type');
     const html = await response.text();
     const text = extractTextFromHtml(html);
-    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}` 
+    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}`
       : `No readable content found at ${url}`;
   } catch (error) {
     throw new Error(`Failed to fetch: ${error instanceof Error ? error.message : 'Unknown error'}`);
@@ -374,12 +374,13 @@ async function fetchWebContent(url: string): Promise<string> {
 export async function executeTool(
   name: string,
   args: Record<string, unknown>,
-  context?: { 
-    files: Record<string, FileSystemItem>, 
-    schema?: AppSchema, 
+  context?: {
+    files: Record<string, FileSystemItem>,
+    schema?: AppSchema,
     env?: Env,
     safetySettings?: SafetySettings,
-    knowledgeBase?: KnowledgeBase
+    knowledgeBase?: KnowledgeBase,
+    userSettings?: UserSettings
   }
 ): Promise<ToolResult> {
   try {
@@ -470,17 +471,17 @@ export async function executeTool(
         const action = args.action as string;
         const newSchema = args.schema as AppSchema;
         if (action === 'read') {
-          return { 
-            content: context.schema 
-              ? JSON.stringify(context.schema, null, 2) 
-              : 'No schema defined yet.' 
+          return {
+            content: context.schema
+              ? JSON.stringify(context.schema, null, 2)
+              : 'No schema defined yet.'
           };
         }
         if (action === 'replace') {
           if (!newSchema) return { error: 'Schema object required for replace' };
-          return { 
+          return {
             content: 'Schema replaced successfully',
-            schema: newSchema 
+            schema: newSchema
           };
         }
         if (action === 'update') {
@@ -494,9 +495,9 @@ export async function executeTool(
             features: []
           };
           const updatedSchema = deepMerge(currentSchema, newSchema);
-          return { 
+          return {
             content: 'Schema updated successfully',
-            schema: updatedSchema 
+            schema: updatedSchema
           };
         }
         return { error: `Unknown action: ${action}` };
@@ -552,7 +553,7 @@ export async function executeTool(
             }
           }
         });
-        return { 
+        return {
           content: JSON.stringify({
             file: targetPath,
             dependencies,
@@ -567,7 +568,8 @@ export async function executeTool(
       case 'learn_repository': {
         const url = args.url as string;
         if (!url) return { error: 'URL is required' };
-        const learner = new RepositoryLearner();
+        // Instantiate with user token if available
+        const learner = new RepositoryLearner(context?.userSettings?.gitHubToken);
         try {
           const result = await learner.analyzeRepository(url);
           return { content: result.context };

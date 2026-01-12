@@ -1,4 +1,4 @@
-import type { Message, ChatState, ToolCall, WeatherResult, MCPResult, ErrorResult, SessionInfo, FileSystemItem, SafetySettings, AppSchema, KnowledgeBase } from '../../worker/types';
+import type { Message, ChatState, ToolCall, WeatherResult, MCPResult, ErrorResult, SessionInfo, FileSystemItem, SafetySettings, AppSchema, KnowledgeBase, UserSettings } from '../../worker/types';
 export interface ChatResponse {
   success: boolean;
   data?: ChatState;
@@ -145,12 +145,12 @@ class ChatService {
       return { success: false, error: 'Failed to update schema' };
     }
   }
-  async updateProjectSettings(customInstructions?: string, safetySettings?: SafetySettings): Promise<ChatResponse> {
+  async updateProjectSettings(customInstructions?: string, safetySettings?: SafetySettings, userSettings?: UserSettings): Promise<ChatResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/settings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ customInstructions, safetySettings })
+        body: JSON.stringify({ customInstructions, safetySettings, userSettings })
       });
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
@@ -297,7 +297,7 @@ export const generateSessionTitle = (firstUserMessage?: string): string => {
 };
 export const renderToolCall = (toolCall: ToolCall): string => {
   const result = toolCall.result as WeatherResult | MCPResult | ErrorResult | { content: string } | undefined;
-  if (!result) return `🔧 ${toolCall.name}: No result`;
+  if (!result) return `�� ${toolCall.name}: No result`;
   if ('error' in result) return `❌ ${toolCall.name}: ${result.error}`;
   if (toolCall.name === 'manage_file') {
     const args = toolCall.arguments as { action: string, path: string };
@@ -308,7 +308,7 @@ export const renderToolCall = (toolCall: ToolCall): string => {
   }
   if (toolCall.name === 'get_weather') {
     const weather = result as WeatherResult;
-    return `🌡️ Weather in ${weather.location}: ${weather.temperature}°C, ${weather.condition}`;
+    return `���️ Weather in ${weather.location}: ${weather.temperature}��C, ${weather.condition}`;
   }
   if (toolCall.name === 'ask_clarification') {
     const args = toolCall.arguments as { question: string };

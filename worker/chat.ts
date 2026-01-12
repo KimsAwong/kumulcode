@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import type { Message, ToolCall, FileSystemItem, AppSchema, SafetySettings, KnowledgeBase } from './types';
+import type { Message, ToolCall, FileSystemItem, AppSchema, SafetySettings, KnowledgeBase, UserSettings } from './types';
 import { getToolDefinitions, executeTool } from './tools';
 import { generateFileTreeString } from './utils';
 import type { ChatCompletionMessageParam, ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
@@ -161,6 +161,7 @@ export class ChatHandler {
     safetySettings?: SafetySettings,
     pinnedFileIds: string[] = [],
     knowledgeBase?: KnowledgeBase,
+    userSettings?: UserSettings,
     onChunk?: (chunk: string) => void
   ): Promise<{
     content: string;
@@ -181,7 +182,7 @@ export class ChatHandler {
         max_completion_tokens: 16000,
         stream: true,
       });
-      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds, currentKnowledgeBase, onChunk);
+      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds, currentKnowledgeBase, userSettings, onChunk);
     }
     const completion = await this.client.chat.completions.create({
       model: this.model,
@@ -191,7 +192,7 @@ export class ChatHandler {
       max_tokens: 16000,
       stream: false
     });
-    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds, currentKnowledgeBase);
+    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds, currentKnowledgeBase, userSettings);
   }
   private async handleStreamResponse(
     stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>,
@@ -204,6 +205,7 @@ export class ChatHandler {
     safetySettings: SafetySettings | undefined,
     pinnedFileIds: string[],
     knowledgeBase: KnowledgeBase | undefined,
+    userSettings: UserSettings | undefined,
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
@@ -248,7 +250,7 @@ export class ChatHandler {
       throw new Error('Stream processing failed');
     }
     if (accumulatedToolCalls.length > 0) {
-      const { executedTools, newSchema, newKnowledgeBase } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema, safetySettings, finalKnowledgeBase);
+      const { executedTools, newSchema, newKnowledgeBase } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema, safetySettings, finalKnowledgeBase, userSettings);
       if (newSchema) finalSchema = newSchema;
       if (newKnowledgeBase) finalKnowledgeBase = newKnowledgeBase;
       const finalResponse = await this.generateToolResponse(
@@ -277,7 +279,8 @@ export class ChatHandler {
     customInstructions: string | undefined,
     safetySettings: SafetySettings | undefined,
     pinnedFileIds: string[],
-    knowledgeBase: KnowledgeBase | undefined
+    knowledgeBase: KnowledgeBase | undefined,
+    userSettings: UserSettings | undefined
   ) {
     const responseMessage = completion.choices[0]?.message;
     if (!responseMessage) {
@@ -288,7 +291,7 @@ export class ChatHandler {
         content: responseMessage.content || 'I apologize, but I encountered an issue.'
       };
     }
-    const { executedTools, newSchema, newKnowledgeBase } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema, safetySettings, knowledgeBase);
+    const { executedTools, newSchema, newKnowledgeBase } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema, safetySettings, knowledgeBase, userSettings);
     const finalResponse = await this.generateToolResponse(
       message,
       conversationHistory,
@@ -309,7 +312,8 @@ export class ChatHandler {
     env: Env,
     appSchema: AppSchema | undefined,
     safetySettings?: SafetySettings,
-    knowledgeBase?: KnowledgeBase
+    knowledgeBase?: KnowledgeBase,
+    userSettings?: UserSettings
   ): Promise<{ executedTools: ToolCall[], newSchema?: AppSchema, newKnowledgeBase?: KnowledgeBase }> {
     let currentSchema = appSchema;
     let currentKnowledgeBase = knowledgeBase;
@@ -320,13 +324,14 @@ export class ChatHandler {
             throw new Error(`Unsupported tool type: ${tc.type}`);
           }
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
-          // Pass safety settings and knowledge base to tool execution
+          // Pass safety settings, knowledge base, and user settings to tool execution
           const result = await executeTool(tc.function.name, args, {
             files: fileSystem,
             env,
             schema: currentSchema,
             safetySettings,
-            knowledgeBase: currentKnowledgeBase
+            knowledgeBase: currentKnowledgeBase,
+            userSettings
           });
           if (result && 'schema' in result) {
             currentSchema = (result as { schema: AppSchema }).schema;
@@ -396,11 +401,11 @@ export class ChatHandler {
     pinnedFileIds: string[],
     knowledgeBase: KnowledgeBase | undefined
   ): ChatCompletionMessageParam[] {
-    const schemaContext = appSchema 
+    const schemaContext = appSchema
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
     const fileTreeContext = `\nPROJECT CONTEXT (Current File Structure):\n${generateFileTreeString(fileSystem)}\n`;
-    const customInstructionsContext = customInstructions 
+    const customInstructionsContext = customInstructions
       ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
       : '';
     const guardrailsContext = safetySettings?.strictMode ? GUARDRAILS_PROMPT : '';
