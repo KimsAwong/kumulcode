@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Database, Layout, Server, Box, Activity, Code, Cloud, Cpu, RefreshCw, CheckCircle2, Circle, ArrowRight } from 'lucide-react';
+import { Database, Layout, Server, Box, Activity, Code, Cloud, Cpu, RefreshCw, CheckCircle2, Circle, ArrowRight, RotateCcw } from 'lucide-react';
 import type { AppSchema, TechStack } from '../../../worker/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -43,6 +43,12 @@ export function SchemaViewer({ schema, onRefactor }: SchemaViewerProps) {
         [field]: value
       }
     });
+  };
+  const handleReset = () => {
+    if (schema?.techStack) {
+      setPendingStack(schema.techStack);
+      toast.info("Changes reset");
+    }
   };
   const handleRefactor = () => {
     if (!onRefactor || !pendingStack) return;
@@ -81,15 +87,26 @@ Please update the schema and regenerate the code accordingly.`;
             <p className="text-sm text-muted-foreground">{schema.metadata.description}</p>
           </div>
           {hasChanges && (
-            <Button 
-              size="sm" 
-              onClick={handleRefactor} 
-              disabled={isRefactoring}
-              className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
-            >
-              {isRefactoring ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-              Apply & Refactor
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleReset}
+                disabled={isRefactoring}
+                title="Reset changes"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleRefactor}
+                disabled={isRefactoring}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
+              >
+                {isRefactoring ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                Apply & Refactor
+              </Button>
+            </div>
           )}
         </div>
         {/* Pipeline Stepper */}

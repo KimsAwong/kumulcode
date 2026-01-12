@@ -11,7 +11,7 @@ import { useVirtualFS } from '@/lib/virtual-fs';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { downloadProjectAsZip } from '@/lib/zip-utils';
 import { toast } from 'sonner';
-import { MessageSquare, Eye } from 'lucide-react';
+import { MessageSquare, Eye, Loader2 } from 'lucide-react';
 import { GridPattern } from '@/components/ui/grid-pattern';
 import { DeploymentDialog } from '@/components/workspace/DeploymentDialog';
 export function WorkspacePage() {
@@ -25,11 +25,16 @@ export function WorkspacePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [customInstructions, setCustomInstructions] = useState('');
   const [isDeployOpen, setIsDeployOpen] = useState(false);
+  // Session synchronization state
+  // We only render the workspace when activeProjectId matches the URL projectId
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   useEffect(() => {
     if (projectId) {
-      // Switch to the correct session
+      // 1. Switch session context immediately
       chatService.switchSession(projectId);
-      // Fetch initial state
+      // 2. Update local state to trigger render of child components
+      setActiveProjectId(projectId);
+      // 3. Fetch initial state for the new session
       const initWorkspace = async () => {
         try {
           // Load messages and files
@@ -100,6 +105,27 @@ export function WorkspacePage() {
     // Dispatch event for ChatPanel to pick up
     window.dispatchEvent(new CustomEvent('aether-trigger-message', { detail: prompt }));
   };
+  // Show loading state while session is switching
+  if (activeProjectId !== projectId) {
+    return (
+      <AppLayout className="h-screen overflow-hidden" contentClassName="p-0 h-full max-w-none">
+        <div className="h-full w-full flex flex-col items-center justify-center bg-background relative">
+          <GridPattern
+            width={40}
+            height={40}
+            className="absolute inset-0 z-0 opacity-[0.02] dark:opacity-[0.04] pointer-events-none"
+          />
+          <div className="flex flex-col items-center gap-4 z-10 animate-in fade-in zoom-in duration-300">
+            <div className="relative">
+              <div className="absolute inset-0 bg-indigo-500/20 blur-xl rounded-full" />
+              <Loader2 className="w-10 h-10 animate-spin text-indigo-500 relative z-10" />
+            </div>
+            <p className="text-muted-foreground text-sm font-medium">Initializing workspace...</p>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
   return (
     <AppLayout className="h-screen overflow-hidden" contentClassName="p-0 h-full max-w-none">
       <div className="h-[calc(100vh-3.5rem)] md:h-screen w-full bg-background overflow-hidden flex flex-col relative">
@@ -133,7 +159,7 @@ export function WorkspacePage() {
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="chat" className="flex-1 m-0 h-full overflow-hidden">
-                <ChatPanel />
+                <ChatPanel projectId={projectId} />
               </TabsContent>
               <TabsContent value="preview" className="flex-1 m-0 h-full overflow-hidden">
                 <PreviewPanel onRefactor={handleRefactor} />
@@ -142,7 +168,7 @@ export function WorkspacePage() {
           ) : (
             <ResizablePanelGroup direction="horizontal" className="h-full w-full rounded-none border-0">
               <ResizablePanel defaultSize={40} minSize={30} maxSize={50} className="border-r bg-background/30 backdrop-blur-sm">
-                <ChatPanel />
+                <ChatPanel projectId={projectId} />
               </ResizablePanel>
               <ResizableHandle withHandle />
               <ResizablePanel defaultSize={60} className="bg-background">

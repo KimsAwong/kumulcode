@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Send, Bot, User, Paperclip, Mic, Bug, Loader2, HelpCircle, Sparkles, Zap, Layers, Layout } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -89,7 +89,10 @@ function ClarificationCard({ args, onAnswer }: ClarificationCardProps) {
     </Card>
   );
 }
-export function ChatPanel() {
+interface ChatPanelProps {
+  projectId?: string;
+}
+export function ChatPanel({ projectId }: ChatPanelProps) {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -104,47 +107,8 @@ export function ChatPanel() {
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
   // Check for error logs efficiently
   const hasErrors = useLogStore(s => s.logs.some(l => l.method === 'error'));
-  // Listen for external triggers (e.g. from SchemaViewer)
-  useEffect(() => {
-    const handleTrigger = (e: CustomEvent<string>) => {
-      if (handleSubmitRef.current) {
-        handleSubmitRef.current(undefined, e.detail);
-      }
-    };
-    window.addEventListener('aether-trigger-message', handleTrigger as EventListener);
-    return () => window.removeEventListener('aether-trigger-message', handleTrigger as EventListener);
-  }, []);
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, isTyping, streamingContent]);
-  // Reset attachDebug if no errors exist
-  useEffect(() => {
-    if (!hasErrors) {
-      setAttachDebug(false);
-    }
-  }, [hasErrors]);
-  // Load initial messages
-  useEffect(() => {
-    const loadMessages = async () => {
-      const response = await chatService.getMessages();
-      if (response.success && response.data) {
-        setMessages(response.data.messages);
-        if (response.data.files) {
-          setFiles(response.data.files);
-        }
-        if (response.data.appSchema) {
-          setSchema(response.data.appSchema);
-        }
-        if (response.data.snapshots) {
-          setSnapshots(response.data.snapshots);
-        }
-      }
-    };
-    loadMessages();
-  }, [setFiles, setSchema, setSnapshots]);
-  const handleSubmit = async (e?: React.FormEvent, customContent?: string) => {
+  // Memoized submit handler to prevent useEffect dependency churn
+  const handleSubmit = useCallback(async (e?: React.FormEvent, customContent?: string) => {
     e?.preventDefault();
     const contentToSend = customContent || input.trim();
     if (!contentToSend || isTyping) return;
@@ -195,11 +159,56 @@ export function ChatPanel() {
       setIsTyping(false);
       setStreamingContent('');
     }
-  };
+  }, [input, isTyping, attachDebug, hasErrors, setFiles, setSchema, setSnapshots]);
   // Update the ref whenever handleSubmit changes
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;
   }, [handleSubmit]);
+  // Listen for external triggers (e.g. from SchemaViewer)
+  useEffect(() => {
+    const handleTrigger = (e: CustomEvent<string>) => {
+      if (handleSubmitRef.current) {
+        handleSubmitRef.current(undefined, e.detail);
+      }
+    };
+    window.addEventListener('aether-trigger-message', handleTrigger as EventListener);
+    return () => window.removeEventListener('aether-trigger-message', handleTrigger as EventListener);
+  }, []);
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, isTyping, streamingContent]);
+  // Reset attachDebug if no errors exist
+  useEffect(() => {
+    if (!hasErrors) {
+      setAttachDebug(false);
+    }
+  }, [hasErrors]);
+  // Load initial messages
+  useEffect(() => {
+    const loadMessages = async () => {
+      // Safety check: Ensure we are fetching for the correct session
+      if (projectId && chatService.getSessionId() !== projectId) {
+        console.warn('Session mismatch prevented fetch');
+        return;
+      }
+      const response = await chatService.getMessages();
+      if (response.success && response.data) {
+        setMessages(response.data.messages);
+        if (response.data.files) {
+          setFiles(response.data.files);
+        }
+        if (response.data.appSchema) {
+          setSchema(response.data.appSchema);
+        }
+        if (response.data.snapshots) {
+          setSnapshots(response.data.snapshots);
+        }
+      }
+    };
+    loadMessages();
+  }, [setFiles, setSchema, setSnapshots, projectId]);
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
