@@ -1,12 +1,13 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers, Lock, BookOpen } from 'lucide-react';
+import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers, Lock, BookOpen, Palette } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FileExplorer } from './FileExplorer';
 import { CodeEditor } from './CodeEditor';
 import { SchemaViewer } from './SchemaViewer';
 import { KnowledgePanel } from './KnowledgePanel';
+import { DesignPanel } from './DesignPanel';
 import { useVirtualFS, type FileSystemItem } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import {
@@ -26,7 +27,6 @@ import { cn } from '@/lib/utils';
 import { LogCapture } from './LogCapture';
 import { motion } from 'framer-motion';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-// Custom refresh button component that uses Sandpack context
 const RefreshButton = () => {
   const { sandpack } = useSandpack();
   return (
@@ -41,7 +41,6 @@ const RefreshButton = () => {
     </Button>
   );
 };
-// Build Status Overlay Component
 const PreviewStatus = () => {
   const { sandpack } = useSandpack();
   const isBuilding = sandpack.status === 'running' || sandpack.status === 'initial';
@@ -55,7 +54,6 @@ const PreviewStatus = () => {
     </div>
   );
 };
-// Helper to determine the correct Sandpack template
 const getSandpackTemplate = (
   framework?: string,
   files?: Record<string, FileSystemItem>
@@ -65,16 +63,13 @@ const getSandpackTemplate = (
   if (fw.includes('svelte')) return 'vite-svelte-ts';
   if (fw.includes('react')) return 'vite-react-ts';
   if (fw.includes('vanilla') || fw.includes('html')) return 'vite';
-  // Fallback: Detect based on file extensions
   if (files) {
     const fileNames = Object.values(files).map(f => f.name);
     if (fileNames.some(n => n.endsWith('.vue'))) return 'vite-vue-ts';
     if (fileNames.some(n => n.endsWith('.svelte'))) return 'vite-svelte-ts';
   }
-  // Default to React
   return 'vite-react-ts';
 };
-// Helper to get friendly name for the environment
 const getEnvironmentName = (template: SandpackPredefinedTemplate): string => {
   switch (template) {
     case 'vite-vue-ts': return 'Vue';
@@ -95,39 +90,32 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
   const updateFileContent = useVirtualFS(s => s.updateFileContent);
   const selectedFile = selectedFileId ? files[selectedFileId] : null;
   const { isDark } = useTheme();
-  const [key, setKey] = useState(0); // Force remount on hard refresh
+  const [key, setKey] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
   const [showConsole, setShowConsole] = useState(false);
   const [activeTab, setActiveTab] = useState('preview');
-  // Responsive Preview State
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
-  // Determine if Mobile Only constraint is active
   const isMobileOnly = useMemo(() => {
     if (!appSchema?.targets) return false;
     const hasMobile = appSchema.targets.some(t => t.name === 'ios' || t.name === 'android');
     const hasWeb = appSchema.targets.some(t => t.name === 'web');
     return hasMobile && !hasWeb;
   }, [appSchema?.targets]);
-  // Enforce mobile viewport if constraint is active
   useEffect(() => {
     if (isMobileOnly && viewport === 'desktop') {
       setViewport('mobile');
       toast.info("Viewport locked to Mobile (Architecture Constraint)");
     }
   }, [isMobileOnly, viewport]);
-  // Transform VFS to Sandpack format
   const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
   const dependencies = useMemo(() => getDependencies(files), [files]);
-  // Determine template - Prioritize schema framework
-  const template = useMemo(() => 
+  const template = useMemo(() =>
     getSandpackTemplate(appSchema?.techStack?.frontend?.framework, files),
     [appSchema?.techStack?.frontend?.framework, files]
   );
-  // Calculate dependencies based on template
   const allDependencies = useMemo(() => {
     const baseDeps = { ...dependencies };
-    // Only add React defaults if we are in a React environment
     if (template === 'vite-react-ts') {
       return {
         "react": "^18.3.1",
@@ -142,21 +130,17 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
     return baseDeps;
   }, [dependencies, template]);
   const hasFiles = Object.keys(sandpackFiles).length > 0;
-  // Handle manual code edits
   const handleFileChange = (value: string | undefined) => {
     if (selectedFileId && value !== undefined) {
       updateFileContent(selectedFileId, value);
     }
   };
-  // Get original code for diff view
   const originalCode = useMemo(() => {
     if (!selectedFile || !snapshots || snapshots.length === 0) return '';
-    // Get the last snapshot (previous state)
     const lastSnapshot = snapshots[snapshots.length - 1];
     const originalFile = lastSnapshot.files[selectedFile.id];
     return originalFile?.content || '';
   }, [selectedFile, snapshots]);
-  // Debounced sync to backend
   useDebounce(
     async () => {
       if (Object.keys(files).length === 0) return;
@@ -170,7 +154,7 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
         setIsSyncing(false);
       }
     },
-    2000, // 2 seconds debounce
+    2000,
     [files]
   );
   const handleOpenExternal = () => {
@@ -179,17 +163,15 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
   const toggleOrientation = () => {
     setOrientation(prev => prev === 'portrait' ? 'landscape' : 'portrait');
   };
-  // Calculate dimensions for the preview container
   const getPreviewDimensions = () => {
     if (viewport === 'desktop') return { width: '100%', height: '100%' };
     if (viewport === 'tablet') {
-      return orientation === 'portrait' 
-        ? { width: 768, height: 1024 } 
+      return orientation === 'portrait'
+        ? { width: 768, height: 1024 }
         : { width: 1024, height: 768 };
     }
-    // Mobile
-    return orientation === 'portrait' 
-      ? { width: 375, height: 667 } 
+    return orientation === 'portrait'
+      ? { width: 375, height: 667 }
       : { width: 667, height: 375 };
   };
   const dimensions = getPreviewDimensions();
@@ -205,6 +187,10 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
             <TabsTrigger value="code" className="text-xs px-3 h-7 data-[state=active]:bg-background">
               <Code2 className="w-3.5 h-3.5 mr-1.5" />
               Code
+            </TabsTrigger>
+            <TabsTrigger value="design" className="text-xs px-3 h-7 data-[state=active]:bg-background">
+              <Palette className="w-3.5 h-3.5 mr-1.5" />
+              Design
             </TabsTrigger>
             <TabsTrigger value="blueprint" className="text-xs px-3 h-7 data-[state=active]:bg-background">
               <Map className="w-3.5 h-3.5 mr-1.5" />
@@ -222,23 +208,21 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                 Saving...
               </div>
             )}
-            {/* Environment Badge */}
             {activeTab === 'preview' && hasFiles && (
               <Badge variant="outline" className="h-7 gap-1.5 font-normal bg-background/50">
                 <Layers className="w-3.5 h-3.5 text-muted-foreground" />
                 {getEnvironmentName(template)}
               </Badge>
             )}
-            {/* Responsive Toolbar - Only visible in Preview mode */}
             {activeTab === 'preview' && (
               <>
                 <div className="flex items-center bg-background border rounded-md p-0.5">
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className={cn("h-6 w-6 rounded-sm", viewport === 'desktop' && "bg-accent text-accent-foreground")}
                           onClick={() => setViewport('desktop')}
                           disabled={isMobileOnly}
@@ -249,9 +233,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                       {isMobileOnly && <TooltipContent>Locked: Mobile-only project</TooltipContent>}
                     </Tooltip>
                   </TooltipProvider>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className={cn("h-6 w-6 rounded-sm", viewport === 'tablet' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('tablet')}
                     title="Tablet View"
@@ -259,9 +243,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   >
                     <Tablet className="w-3.5 h-3.5" />
                   </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className={cn("h-6 w-6 rounded-sm", viewport === 'mobile' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('mobile')}
                     title="Mobile View"
@@ -270,9 +254,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   </Button>
                 </div>
                 {viewport !== 'desktop' && (
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className="h-7 w-7 rounded-sm"
                     onClick={toggleOrientation}
                     title="Rotate Device"
@@ -281,18 +265,18 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   </Button>
                 )}
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
+                <Button
+                  variant="ghost"
+                  size="icon"
                   className={cn("h-7 w-7 rounded-sm", showConsole && "bg-accent text-accent-foreground")}
                   onClick={() => setShowConsole(!showConsole)}
                   title="Toggle Console"
                 >
                   <Terminal className="w-3.5 h-3.5" />
                 </Button>
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
+                <Button
+                  variant="ghost"
+                  size="icon"
                   className="h-7 w-7 rounded-sm"
                   onClick={handleOpenExternal}
                   title="Open in New Window"
@@ -300,8 +284,8 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Button>
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
                   onClick={() => setKey(k => k + 1)}
                 >
@@ -315,7 +299,7 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
         <TabsContent value="preview" className="flex-1 m-0 relative bg-zinc-900 h-full overflow-hidden flex flex-col data-[state=inactive]:hidden">
           {hasFiles ? (
             <SandpackProvider
-              key={`${key}-${template}`} // Remount when template changes
+              key={`${key}-${template}`}
               template={template}
               theme={isDark ? "dark" : "light"}
               files={sandpackFiles}
@@ -339,9 +323,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   "flex-1 relative w-full h-full overflow-auto bg-zinc-900/50 flex items-center justify-center p-4",
                   viewport !== 'desktop' && "py-8"
                 )}>
-                  <motion.div 
+                  <motion.div
                     initial={false}
-                    animate={{ 
+                    animate={{
                       width: dimensions.width,
                       height: dimensions.height,
                     }}
@@ -351,13 +335,12 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                       viewport !== 'desktop' && "border-[8px] border-zinc-800 rounded-[2rem] ring-1 ring-white/10"
                     )}
                   >
-                    <SandpackPreview 
+                    <SandpackPreview
                       showNavigator={viewport === 'desktop'}
                       showOpenInCodeSandbox={false}
-                      showRefreshButton={false} // We use our custom one
+                      showRefreshButton={false}
                       className="h-full w-full"
                     />
-                    {/* Mobile/Tablet Home Bar Indicator */}
                     {viewport !== 'desktop' && (
                       <div className="absolute bottom-2 left-1/2 -translate-x-1/2 w-1/3 h-1 bg-zinc-300/50 rounded-full pointer-events-none" />
                     )}
@@ -396,8 +379,8 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
             <ResizablePanel defaultSize={75}>
               <div className="h-full flex flex-col bg-[#1e1e1e]">
                 {selectedFile ? (
-                  <CodeEditor 
-                    code={selectedFile.content || ''} 
+                  <CodeEditor
+                    code={selectedFile.content || ''}
                     originalCode={originalCode}
                     filename={selectedFile.name}
                     onChange={handleFileChange}
@@ -413,6 +396,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
               </div>
             </ResizablePanel>
           </ResizablePanelGroup>
+        </TabsContent>
+        <TabsContent value="design" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
+          <DesignPanel />
         </TabsContent>
         <TabsContent value="blueprint" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
           <SchemaViewer schema={appSchema} onRefactor={onRefactor} />

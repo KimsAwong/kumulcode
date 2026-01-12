@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Send, Bot, User, Paperclip, Mic, Bug, Loader2, HelpCircle, Sparkles, Zap, Layers, Layout, AlertTriangle, Wrench } from 'lucide-react';
+import { Send, Bot, User, Paperclip, Mic, Bug, Loader2, HelpCircle, Sparkles, Zap, Layers, Layout, AlertTriangle, Wrench, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -13,6 +13,7 @@ import { useVirtualFS } from '@/lib/virtual-fs';
 import { useLogStore } from '@/lib/log-store';
 import { BuildProgress } from './BuildProgress';
 import { GridPattern } from '@/components/ui/grid-pattern';
+import { useSpeechRecognition } from '@/hooks/use-speech-recognition';
 import type { Message, ClarificationArgs } from '../../../worker/types';
 interface ClarificationCardProps {
   args: ClarificationArgs;
@@ -99,25 +100,53 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
   const [streamingContent, setStreamingContent] = useState('');
   const [attachDebug, setAttachDebug] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Ref to store the latest handleSubmit function to avoid dependency cycles in useEffect
   const handleSubmitRef = useRef<((e?: React.FormEvent, customContent?: string) => Promise<void>) | null>(null);
+  // Voice Recognition
+  const { 
+    isListening, 
+    transcript, 
+    startListening, 
+    stopListening, 
+    resetTranscript,
+    hasRecognitionSupport 
+  } = useSpeechRecognition();
+  // Store input before voice session to append correctly
+  const inputBeforeVoice = useRef('');
   // Zustand selectors
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
   const setKnowledgeBase = useVirtualFS(s => s.setKnowledgeBase);
   const setGitHub = useVirtualFS(s => s.setGitHub);
-  // Check for error logs efficiently
   const hasErrors = useLogStore(s => s.logs.some(l => l.method === 'error'));
   const logs = useLogStore(s => s.logs);
-  const clearLogs = useLogStore(s => s.clearLogs);
-  // Memoized submit handler to prevent useEffect dependency churn
+  // Sync voice transcript to input
+  useEffect(() => {
+    if (isListening) {
+      // When listening starts, we capture the current input once (handled in toggle)
+      // Here we just update the display
+      const prefix = inputBeforeVoice.current ? inputBeforeVoice.current + ' ' : '';
+      setInput(prefix + transcript);
+    }
+  }, [transcript, isListening]);
+  const toggleVoice = () => {
+    if (isListening) {
+      stopListening();
+      // Transcript is already in input via effect
+    } else {
+      inputBeforeVoice.current = input;
+      startListening();
+    }
+  };
   const handleSubmit = useCallback(async (e?: React.FormEvent, customContent?: string) => {
     e?.preventDefault();
+    // Stop listening if active
+    if (isListening) {
+      stopListening();
+    }
     const contentToSend = customContent || input.trim();
     if (!contentToSend || isTyping) return;
     let finalContent = contentToSend;
-    // Append debug logs if attached
     if (attachDebug && hasErrors && !customContent) {
       const allLogs = useLogStore.getState().logs;
       const errorLogs = allLogs.filter(l => l.method === 'error');
@@ -137,6 +166,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
     setInput('');
     setIsTyping(true);
     setStreamingContent('');
+    resetTranscript(); // Clear voice transcript
     try {
       const response = await chatService.sendMessage(
         userMsg.content!,
@@ -147,21 +177,11 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
       );
       if (response.success && response.data) {
         setMessages(response.data.messages);
-        if (response.data.files) {
-          setFiles(response.data.files);
-        }
-        if (response.data.appSchema) {
-          setSchema(response.data.appSchema);
-        }
-        if (response.data.snapshots) {
-          setSnapshots(response.data.snapshots);
-        }
-        if (response.data.knowledgeBase) {
-          setKnowledgeBase(response.data.knowledgeBase);
-        }
-        if (response.data.github) {
-          setGitHub(response.data.github);
-        }
+        if (response.data.files) setFiles(response.data.files);
+        if (response.data.appSchema) setSchema(response.data.appSchema);
+        if (response.data.snapshots) setSnapshots(response.data.snapshots);
+        if (response.data.knowledgeBase) setKnowledgeBase(response.data.knowledgeBase);
+        if (response.data.github) setGitHub(response.data.github);
       }
     } catch (error) {
       console.error('Failed to send message:', error);
@@ -169,12 +189,10 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
       setIsTyping(false);
       setStreamingContent('');
     }
-  }, [input, isTyping, attachDebug, hasErrors, setFiles, setSchema, setSnapshots, setKnowledgeBase, setGitHub]);
-  // Update the ref whenever handleSubmit changes
+  }, [input, isTyping, attachDebug, hasErrors, setFiles, setSchema, setSnapshots, setKnowledgeBase, setGitHub, isListening, stopListening, resetTranscript]);
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;
   }, [handleSubmit]);
-  // Listen for external triggers (e.g. from SchemaViewer)
   useEffect(() => {
     const handleTrigger = (e: CustomEvent<string>) => {
       if (handleSubmitRef.current) {
@@ -189,38 +207,24 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isTyping, streamingContent]);
-  // Reset attachDebug if no errors exist
   useEffect(() => {
     if (!hasErrors) {
       setAttachDebug(false);
     }
   }, [hasErrors]);
-  // Load initial messages
   useEffect(() => {
     const loadMessages = async () => {
-      // Safety check: Ensure we are fetching for the correct session
       if (projectId && chatService.getSessionId() !== projectId) {
-        console.warn('Session mismatch prevented fetch');
         return;
       }
       const response = await chatService.getMessages();
       if (response.success && response.data) {
         setMessages(response.data.messages);
-        if (response.data.files) {
-          setFiles(response.data.files);
-        }
-        if (response.data.appSchema) {
-          setSchema(response.data.appSchema);
-        }
-        if (response.data.snapshots) {
-          setSnapshots(response.data.snapshots);
-        }
-        if (response.data.knowledgeBase) {
-          setKnowledgeBase(response.data.knowledgeBase);
-        }
-        if (response.data.github) {
-          setGitHub(response.data.github);
-        }
+        if (response.data.files) setFiles(response.data.files);
+        if (response.data.appSchema) setSchema(response.data.appSchema);
+        if (response.data.snapshots) setSnapshots(response.data.snapshots);
+        if (response.data.knowledgeBase) setKnowledgeBase(response.data.knowledgeBase);
+        if (response.data.github) setGitHub(response.data.github);
       }
     };
     loadMessages();
@@ -233,8 +237,6 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
   };
   const handleSuggestionClick = (suggestion: string) => {
     setInput(suggestion);
-    // Optional: auto-submit
-    // handleSubmit(undefined, suggestion);
   };
   const handleAutoFix = () => {
     const errorLogs = logs.filter(l => l.method === 'error');
@@ -242,15 +244,11 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
     const logContext = errorLogs.map(l => `[${l.method.toUpperCase()}] ${l.data.join(' ')}`).join('\n');
     const prompt = `I've detected the following runtime errors in the application. Please analyze them and fix the code:\n\n${logContext}`;
     handleSubmit(undefined, prompt);
-    // Optionally clear logs after sending, but keeping them might be useful until fixed
-    // clearLogs();
   };
-  // Check if the last message is a clarification request
   const lastMessage = messages[messages.length - 1];
   const clarificationCall = lastMessage?.role === 'assistant' && lastMessage.toolCalls?.find(tc => tc.name === 'ask_clarification');
   return (
     <div className="flex flex-col h-full relative overflow-hidden bg-background/50 backdrop-blur-sm">
-      {/* Background Grid */}
       <GridPattern
         width={30}
         height={30}
@@ -282,8 +280,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   className="h-auto py-4 px-4 justify-start text-left hover:border-indigo-500/50 hover:bg-indigo-500/5 group"
                   onClick={() => handleSuggestionClick("Build a modern SaaS dashboard with a sidebar and charts")}
                 >
@@ -295,8 +293,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                     <div className="text-xs text-muted-foreground mt-0.5">Sidebar, charts, and tables</div>
                   </div>
                 </Button>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   className="h-auto py-4 px-4 justify-start text-left hover:border-purple-500/50 hover:bg-purple-500/5 group"
                   onClick={() => handleSuggestionClick("Create a landing page for an AI startup with hero section")}
                 >
@@ -308,8 +306,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                     <div className="text-xs text-muted-foreground mt-0.5">Hero, features, and pricing</div>
                   </div>
                 </Button>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   className="h-auto py-4 px-4 justify-start text-left hover:border-blue-500/50 hover:bg-blue-500/5 group"
                   onClick={() => handleSuggestionClick("Build a Kanban board with drag and drop functionality")}
                 >
@@ -321,8 +319,8 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                     <div className="text-xs text-muted-foreground mt-0.5">Drag & drop task management</div>
                   </div>
                 </Button>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   className="h-auto py-4 px-4 justify-start text-left hover:border-emerald-500/50 hover:bg-emerald-500/5 group"
                   onClick={() => handleSuggestionClick("Create a personal portfolio with a blog section")}
                 >
@@ -366,17 +364,16 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                   )}>
                     <div className={cn(
                       "px-4 py-3 rounded-2xl text-sm shadow-sm w-full",
-                      msg.role === 'user' 
-                        ? "bg-primary text-primary-foreground rounded-tr-sm" 
+                      msg.role === 'user'
+                        ? "bg-primary text-primary-foreground rounded-tr-sm"
                         : "bg-muted/80 backdrop-blur-sm border rounded-tl-sm"
                     )}>
                       {msg.content && <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>}
                       {msg.toolCalls && msg.toolCalls.length > 0 && (
                         <BuildProgress toolCalls={msg.toolCalls} />
                       )}
-                      {/* Render Clarification Card if it's the last message and has the tool call */}
                       {msg === lastMessage && clarificationCall && (
-                        <ClarificationCard 
+                        <ClarificationCard
                           args={clarificationCall.arguments as unknown as ClarificationArgs}
                           onAnswer={(answer) => handleSubmit(undefined, answer)}
                         />
@@ -390,7 +387,6 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
               ))}
             </AnimatePresence>
           )}
-          {/* Streaming Message Indicator */}
           {isTyping && streamingContent && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -410,7 +406,6 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
               </div>
             </motion.div>
           )}
-          {/* Loading Indicator (if no streaming content yet) */}
           {isTyping && !streamingContent && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -433,7 +428,6 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
       </ScrollArea>
       <div className="p-4 bg-background/80 backdrop-blur-md border-t relative z-20">
         <div className="max-w-3xl mx-auto relative space-y-2">
-          {/* Runtime Error Banner */}
           <AnimatePresence>
             {hasErrors && (
               <motion.div
@@ -446,9 +440,9 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                   <AlertTriangle className="w-4 h-4" />
                   <span className="font-medium">Runtime Errors Detected</span>
                 </div>
-                <Button 
-                  size="sm" 
-                  variant="outline" 
+                <Button
+                  size="sm"
+                  variant="outline"
                   className="h-7 text-xs gap-1.5 border-red-500/30 hover:bg-red-500/10 hover:text-red-600"
                   onClick={handleAutoFix}
                   disabled={isTyping}
@@ -459,7 +453,10 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
               </motion.div>
             )}
           </AnimatePresence>
-          <form onSubmit={handleSubmit} className="relative flex items-end gap-2 bg-muted/50 p-2 rounded-xl border focus-within:ring-1 focus-within:ring-ring focus-within:border-ring transition-all shadow-sm">
+          <form onSubmit={handleSubmit} className={cn(
+            "relative flex items-end gap-2 bg-muted/50 p-2 rounded-xl border focus-within:ring-1 focus-within:ring-ring focus-within:border-ring transition-all shadow-sm",
+            isListening && "ring-2 ring-red-500/50 border-red-500/50 bg-red-500/5"
+          )}>
             <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground hover:text-foreground shrink-0">
               <Paperclip className="w-4 h-4" />
             </Button>
@@ -467,7 +464,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={clarificationCall ? "Answer the question above..." : "Describe the app you want to build..."}
+              placeholder={isListening ? "Listening..." : (clarificationCall ? "Answer the question above..." : "Describe the app you want to build...")}
               className="min-h-[44px] max-h-32 w-full resize-none bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 px-2 py-2.5 text-sm"
               rows={1}
               disabled={isTyping}
@@ -477,10 +474,10 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button 
-                        type="button" 
-                        size="icon" 
-                        variant="ghost" 
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
                         className={cn(
                           "h-9 w-9 transition-colors",
                           attachDebug ? "text-red-500 bg-red-500/10 hover:bg-red-500/20" : "text-muted-foreground hover:text-red-500"
@@ -496,15 +493,35 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
                   </Tooltip>
                 </TooltipProvider>
               )}
+              {hasRecognitionSupport && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className={cn(
+                          "h-9 w-9 transition-all duration-200",
+                          isListening ? "text-red-500 bg-red-500/10 hover:bg-red-500/20 animate-pulse" : "text-muted-foreground hover:text-foreground"
+                        )}
+                        onClick={toggleVoice}
+                        disabled={isTyping}
+                      >
+                        {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {isListening ? "Stop Listening" : "Voice Input"}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
               {input.trim() ? (
                 <Button type="submit" size="icon" className="h-9 w-9 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm" disabled={isTyping}>
                   <Send className="w-4 h-4" />
                 </Button>
-              ) : (
-                <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground hover:text-foreground">
-                  <Mic className="w-4 h-4" />
-                </Button>
-              )}
+              ) : null}
             </div>
           </form>
           <p className="text-[10px] text-center text-muted-foreground mt-2">
