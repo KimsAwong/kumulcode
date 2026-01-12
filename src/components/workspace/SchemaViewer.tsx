@@ -12,13 +12,14 @@ import {
   CheckCircle2, Circle, ArrowRight, RotateCcw, Globe, Smartphone, Monitor,
   Shield, AlertTriangle, Lock, Key, Plus, Trash2, Save, Loader2, Brain, FileText, Pencil
 } from 'lucide-react';
-import type { AppSchema, TechStack, PlatformTarget, ProjectConstraint, SchemaModel, SchemaEndpoint } from '../../../worker/types';
+import type { AppSchema, TechStack, PlatformTarget, ProjectConstraint, SchemaModel, SchemaEndpoint, SchemaRoute } from '../../../worker/types';
 import { cn, formatTechStack } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { chatService } from '@/lib/chat';
 import { ModelEditorDialog } from './ModelEditorDialog';
 import { EndpointEditorDialog } from './EndpointEditorDialog';
+import { RouteEditorDialog } from './RouteEditorDialog';
 interface SchemaViewerProps {
   schema?: AppSchema;
   onRefactor?: (prompt: string) => void;
@@ -39,6 +40,10 @@ export function SchemaViewer({ schema, onRefactor }: SchemaViewerProps) {
   const [isEndpointEditorOpen, setIsEndpointEditorOpen] = useState(false);
   const [editingEndpointIndex, setEditingEndpointIndex] = useState<number | null>(null);
   const [currentEndpoint, setCurrentEndpoint] = useState<SchemaEndpoint | null>(null);
+  // Route Editor State
+  const [isRouteEditorOpen, setIsRouteEditorOpen] = useState(false);
+  const [editingRouteIndex, setEditingRouteIndex] = useState<number | null>(null);
+  const [currentRoute, setCurrentRoute] = useState<SchemaRoute | null>(null);
   const setSchema = useVirtualFS(s => s.setSchema);
   useEffect(() => {
     if (schema?.techStack) {
@@ -224,6 +229,45 @@ INSTRUCTIONS:
       }
     });
   };
+  // --- Route Management ---
+  const handleAddRoute = () => {
+    setEditingRouteIndex(null);
+    setCurrentRoute(null);
+    setIsRouteEditorOpen(true);
+  };
+  const handleEditRoute = (index: number) => {
+    if (!schema.navigation.routes[index]) return;
+    setEditingRouteIndex(index);
+    setCurrentRoute(schema.navigation.routes[index]);
+    setIsRouteEditorOpen(true);
+  };
+  const handleDeleteRoute = (index: number) => {
+    if (!confirm('Are you sure you want to delete this route?')) return;
+    const newRoutes = [...schema.navigation.routes];
+    newRoutes.splice(index, 1);
+    updateSchema({
+      ...schema,
+      navigation: {
+        ...schema.navigation,
+        routes: newRoutes
+      }
+    });
+  };
+  const handleSaveRoute = async (route: SchemaRoute) => {
+    const newRoutes = [...schema.navigation.routes];
+    if (editingRouteIndex !== null && editingRouteIndex >= 0) {
+      newRoutes[editingRouteIndex] = route;
+    } else {
+      newRoutes.push(route);
+    }
+    await updateSchema({
+      ...schema,
+      navigation: {
+        ...schema.navigation,
+        routes: newRoutes
+      }
+    });
+  };
   const getPipelineStep = () => {
     const status = schema.pipelineStatus || 'planning';
     switch (status) {
@@ -272,17 +316,17 @@ Do not use libraries outside of the specified stack unless necessary.`;
             {isSaving && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
             {hasChanges && (
               <>
-                <Button 
-                  size="sm" 
-                  variant="outline" 
+                <Button
+                  size="sm"
+                  variant="outline"
                   onClick={handleReset}
                   disabled={isRefactoring}
                   title="Reset changes"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </Button>
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   onClick={handleRefactor}
                   disabled={isRefactoring}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
@@ -349,8 +393,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                       onClick={() => toggleTarget(platform.id as any)}
                       className={cn(
                         "flex items-center gap-2 px-4 py-3 rounded-lg border-2 transition-all duration-200",
-                        isSelected 
-                          ? "border-blue-500 bg-blue-500/5 text-blue-700 dark:text-blue-300" 
+                        isSelected
+                          ? "border-blue-500 bg-blue-500/5 text-blue-700 dark:text-blue-300"
                           : "border-muted bg-card hover:border-muted-foreground/50 text-muted-foreground"
                       )}
                     >
@@ -378,7 +422,7 @@ Do not use libraries outside of the specified stack unless necessary.`;
                 {schema.constraints?.map((constraint, idx) => (
                   <div key={idx} className="flex items-center justify-between p-3 rounded-md border bg-background/80 backdrop-blur-sm shadow-sm">
                     <div className="flex items-start gap-3">
-                      <Badge 
+                      <Badge
                         variant={constraint.severity === 'error' ? 'destructive' : 'secondary'}
                         className="uppercase text-[10px] tracking-wider mt-0.5"
                       >
@@ -391,9 +435,9 @@ Do not use libraries outside of the specified stack unless necessary.`;
                         <p className="text-sm text-muted-foreground">{constraint.description}</p>
                       </div>
                     </div>
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       className="h-8 w-8 text-muted-foreground hover:text-red-500"
                       onClick={() => removeConstraint(idx)}
                     >
@@ -407,8 +451,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
               </div>
               {/* Add Constraint Form */}
               <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-red-200/20">
-                <Select 
-                  value={newConstraintType} 
+                <Select
+                  value={newConstraintType}
                   onValueChange={(v: any) => setNewConstraintType(v)}
                 >
                   <SelectTrigger className="w-[140px] bg-background">
@@ -420,15 +464,15 @@ Do not use libraries outside of the specified stack unless necessary.`;
                     <SelectItem value="security">Security</SelectItem>
                   </SelectContent>
                 </Select>
-                <Input 
-                  placeholder="Describe constraint (e.g. 'Do not use jQuery')" 
+                <Input
+                  placeholder="Describe constraint (e.g. 'Do not use jQuery')"
                   value={newConstraintDesc}
                   onChange={(e) => setNewConstraintDesc(e.target.value)}
                   className="flex-1 bg-background"
                   onKeyDown={(e) => e.key === 'Enter' && addConstraint()}
                 />
-                <Select 
-                  value={newConstraintSeverity} 
+                <Select
+                  value={newConstraintSeverity}
                   onValueChange={(v: any) => setNewConstraintSeverity(v)}
                 >
                   <SelectTrigger className="w-[110px] bg-background">
@@ -519,8 +563,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
-                      <Select 
-                        value={pendingStack.frontend.framework} 
+                      <Select
+                        value={pendingStack.frontend.framework}
                         onValueChange={(v) => handleStackChange('frontend', 'framework', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -536,8 +580,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Styling</label>
-                      <Select 
-                        value={pendingStack.frontend.styling} 
+                      <Select
+                        value={pendingStack.frontend.styling}
                         onValueChange={(v) => handleStackChange('frontend', 'styling', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -560,8 +604,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Runtime</label>
-                      <Select 
-                        value={pendingStack.backend.runtime} 
+                      <Select
+                        value={pendingStack.backend.runtime}
                         onValueChange={(v) => handleStackChange('backend', 'runtime', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -576,8 +620,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
-                      <Select 
-                        value={pendingStack.backend.framework} 
+                      <Select
+                        value={pendingStack.backend.framework}
                         onValueChange={(v) => handleStackChange('backend', 'framework', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -600,8 +644,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Type</label>
-                      <Select 
-                        value={pendingStack.database.type} 
+                      <Select
+                        value={pendingStack.database.type}
                         onValueChange={(v) => handleStackChange('database', 'type', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -616,8 +660,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">ORM</label>
-                      <Select 
-                        value={pendingStack.database.orm} 
+                      <Select
+                        value={pendingStack.database.orm}
                         onValueChange={(v) => handleStackChange('database', 'orm', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -640,8 +684,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Provider</label>
-                      <Select 
-                        value={pendingStack.infrastructure.provider} 
+                      <Select
+                        value={pendingStack.infrastructure.provider}
                         onValueChange={(v) => handleStackChange('infrastructure', 'provider', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -668,24 +712,53 @@ Do not use libraries outside of the specified stack unless necessary.`;
           {/* Navigation & Routes */}
           <Card>
             <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <Layout className="w-5 h-5 text-blue-500" />
-                <CardTitle className="text-base">Navigation & Routes</CardTitle>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Layout className="w-5 h-5 text-blue-500" />
+                  <CardTitle className="text-base">Navigation & Routes</CardTitle>
+                </div>
+                <Button variant="outline" size="sm" onClick={handleAddRoute} className="h-8 gap-1">
+                  <Plus className="w-3.5 h-3.5" /> Add Route
+                </Button>
               </div>
             </CardHeader>
             <CardContent>
               <div className="grid gap-2">
                 {schema.navigation.routes.map((route, idx) => (
-                  <div key={idx} className="flex items-center justify-between p-2 rounded-md bg-muted/50 border text-sm">
-                    <div className="flex items-center gap-3">
-                      <Badge variant="secondary" className="font-mono text-xs">{route.path}</Badge>
-                      <span className="font-medium">{route.component}</span>
+                  <div key={idx} className="flex items-center justify-between p-2 rounded-md bg-muted/50 border text-sm group hover:bg-muted/80 transition-colors">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Badge variant="secondary" className="font-mono text-xs shrink-0">{route.path}</Badge>
+                      <span className="font-medium truncate">{route.component}</span>
+                      {route.label && <span className="text-muted-foreground text-xs hidden sm:inline-block">({route.label})</span>}
                     </div>
-                    {route.label && <span className="text-muted-foreground text-xs">{route.label}</span>}
+                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => handleEditRoute(idx)}
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 hover:text-red-500"
+                        onClick={() => handleDeleteRoute(idx)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 ))}
                 {schema.navigation.routes.length === 0 && (
-                  <p className="text-sm text-muted-foreground italic">No routes defined.</p>
+                  <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground border rounded-lg border-dashed">
+                    <Layout className="w-8 h-8 mb-2 opacity-20" />
+                    <p className="text-sm">No routes defined.</p>
+                    <Button variant="link" size="sm" onClick={handleAddRoute} className="mt-1">
+                      Create your first route
+                    </Button>
+                  </div>
                 )}
               </div>
             </CardContent>
@@ -739,8 +812,8 @@ Do not use libraries outside of the specified stack unless necessary.`;
                 {schema.backend.endpoints.map((endpoint, idx) => (
                   <div key={idx} className="flex items-start gap-3 p-2 rounded-md border bg-muted/30 group hover:bg-muted/50 transition-colors">
                     <Badge className={`
-                      ${endpoint.method === 'GET' ? 'bg-blue-500' : 
-                        endpoint.method === 'POST' ? 'bg-green-500' : 
+                      ${endpoint.method === 'GET' ? 'bg-blue-500' :
+                        endpoint.method === 'POST' ? 'bg-green-500' :
                         endpoint.method === 'DELETE' ? 'bg-red-500' : 'bg-yellow-500'}
                       text-white w-16 justify-center shrink-0 mt-0.5
                     `}>
@@ -751,17 +824,17 @@ Do not use libraries outside of the specified stack unless necessary.`;
                       <p className="text-xs text-muted-foreground">{endpoint.description}</p>
                     </div>
                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         className="h-7 w-7"
                         onClick={() => handleEditEndpoint(idx)}
                       >
                         <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
                       </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         className="h-7 w-7 hover:text-red-500"
                         onClick={() => handleDeleteEndpoint(idx)}
                       >
@@ -802,17 +875,17 @@ Do not use libraries outside of the specified stack unless necessary.`;
                     <div className="bg-muted/50 px-3 py-2 border-b font-medium text-sm flex justify-between items-center">
                       <span>{model.name}</span>
                       <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-6 w-6"
                           onClick={() => handleEditModel(idx)}
                         >
                           <Pencil className="w-3.5 h-3.5 text-muted-foreground" />
                         </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-6 w-6 hover:text-red-500"
                           onClick={() => handleDeleteModel(idx)}
                         >
@@ -909,6 +982,12 @@ Do not use libraries outside of the specified stack unless necessary.`;
         onOpenChange={setIsEndpointEditorOpen}
         initialEndpoint={currentEndpoint}
         onSave={handleSaveEndpoint}
+      />
+      <RouteEditorDialog
+        open={isRouteEditorOpen}
+        onOpenChange={setIsRouteEditorOpen}
+        initialRoute={currentRoute}
+        onSave={handleSaveRoute}
       />
     </div>
   );
