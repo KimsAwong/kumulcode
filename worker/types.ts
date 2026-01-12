@@ -40,6 +40,7 @@ export interface FileSystemItem {
   isOpen?: boolean;
 }
 // --- App Schema Definitions ---
+export type PipelineStatus = 'planning' | 'spec-defined' | 'building' | 'complete';
 export interface SchemaRoute {
   path: string;
   component: string;
@@ -104,6 +105,8 @@ export interface AppSchema {
     version: string;
     theme?: string;
   };
+  pipelineStatus?: PipelineStatus;
+  lastUpdated?: number;
   techStack: TechStack;
   navigation: {
     routes: SchemaRoute[];

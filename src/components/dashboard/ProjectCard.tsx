@@ -115,8 +115,8 @@ export function ProjectCard({ session, index, onOpen, onRename, onDelete }: Proj
         </CardHeader>
         <CardContent className="flex-1 relative z-10 pb-2">
           {/* Mini Chart - Added min-w-0 to parent to prevent flex collapse */}
-          <div className="h-24 w-full mt-2 -ml-2 min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-24 w-full mt-2 -ml-2 min-w-0 min-h-0">
+            <ResponsiveContainer width="100%" height={96}>
               <AreaChart data={activityData}>
                 <defs>
                   <linearGradient id={`gradient-${index}`} x1="0" y1="0" x2="0" y2="1">

@@ -1,30 +1,78 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Database, Layout, Server, Box, Activity, Code, Cloud, Cpu } from 'lucide-react';
-import type { AppSchema } from '../../../worker/types';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Database, Layout, Server, Box, Activity, Code, Cloud, Cpu, RefreshCw, CheckCircle2, Circle, ArrowRight } from 'lucide-react';
+import type { AppSchema, TechStack } from '../../../worker/types';
+import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 interface SchemaViewerProps {
   schema?: AppSchema;
+  onRefactor?: (prompt: string) => void;
 }
-export function SchemaViewer({ schema }: SchemaViewerProps) {
-  if (!schema) {
+export function SchemaViewer({ schema, onRefactor }: SchemaViewerProps) {
+  const [pendingStack, setPendingStack] = useState<TechStack | null>(null);
+  const [isRefactoring, setIsRefactoring] = useState(false);
+  useEffect(() => {
+    if (schema?.techStack) {
+      setPendingStack(schema.techStack);
+    }
+  }, [schema]);
+  if (!schema || !pendingStack) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground">
         <div className="text-center space-y-2">
           <Activity className="w-12 h-12 mx-auto opacity-20" />
           <p>No schema defined yet.</p>
-          <p className="text-xs">Ask Aether to plan your app architecture.</p>
+          <p className="text-xs">Ask KumulCode to plan your app architecture.</p>
         </div>
       </div>
     );
   }
+  const hasChanges = JSON.stringify(pendingStack) !== JSON.stringify(schema.techStack);
+  const handleStackChange = (category: keyof TechStack, field: string, value: string) => {
+    if (!pendingStack) return;
+    setPendingStack({
+      ...pendingStack,
+      [category]: {
+        ...pendingStack[category],
+        [field]: value
+      }
+    });
+  };
+  const handleRefactor = () => {
+    if (!onRefactor || !pendingStack) return;
+    const prompt = `Refactor the application to use the following tech stack:
+Frontend: ${pendingStack.frontend.framework} (${pendingStack.frontend.language}) with ${pendingStack.frontend.styling}
+Backend: ${pendingStack.backend.runtime} using ${pendingStack.backend.framework}
+Database: ${pendingStack.database.type} with ${pendingStack.database.orm}
+Please update the schema and regenerate the code accordingly.`;
+    setIsRefactoring(true);
+    onRefactor(prompt);
+    toast.info("Refactoring request sent to AI...");
+    // Reset state after a delay to allow UI to update
+    setTimeout(() => setIsRefactoring(false), 2000);
+  };
+  const getPipelineStep = () => {
+    const status = schema.pipelineStatus || 'planning';
+    switch (status) {
+      case 'planning': return 1;
+      case 'spec-defined': return 2;
+      case 'building': return 3;
+      case 'complete': return 4;
+      default: return 1;
+    }
+  };
+  const currentStep = getPipelineStep();
   return (
     <div className="h-full flex flex-col bg-background">
+      {/* Pipeline Status Bar */}
       <div className="p-4 border-b bg-muted/20">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-lg font-semibold flex items-center gap-2">
               {schema.metadata.name}
@@ -32,66 +80,206 @@ export function SchemaViewer({ schema }: SchemaViewerProps) {
             </h2>
             <p className="text-sm text-muted-foreground">{schema.metadata.description}</p>
           </div>
+          {hasChanges && (
+            <Button 
+              size="sm" 
+              onClick={handleRefactor} 
+              disabled={isRefactoring}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
+            >
+              {isRefactoring ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+              Apply & Refactor
+            </Button>
+          )}
+        </div>
+        {/* Pipeline Stepper */}
+        <div className="relative flex items-center justify-between px-2">
+          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-0.5 bg-muted -z-10" />
+          <div className={cn("absolute left-0 top-1/2 -translate-y-1/2 h-0.5 bg-indigo-500 -z-10 transition-all duration-500", 
+            currentStep === 1 ? "w-0" : currentStep === 2 ? "w-1/3" : currentStep === 3 ? "w-2/3" : "w-full"
+          )} />
+          {['Planning', 'Spec Defined', 'Building', 'Complete'].map((step, idx) => {
+            const stepNum = idx + 1;
+            const isActive = stepNum <= currentStep;
+            const isCurrent = stepNum === currentStep;
+            return (
+              <div key={step} className="flex flex-col items-center gap-2 bg-background px-2">
+                <div className={cn(
+                  "w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors",
+                  isActive ? "bg-indigo-500 border-indigo-500 text-white" : "bg-background border-muted text-muted-foreground",
+                  isCurrent && "ring-4 ring-indigo-500/20"
+                )}>
+                  {isActive ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
+                </div>
+                <span className={cn("text-xs font-medium", isActive ? "text-foreground" : "text-muted-foreground")}>
+                  {step}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
       <ScrollArea className="flex-1 p-4">
         <div className="grid gap-6 max-w-5xl mx-auto pb-8">
-          {/* Tech Stack Card */}
+          {/* Tech Stack Configuration */}
           <Card className="border-indigo-500/20 bg-indigo-500/5">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
                 <Cpu className="w-5 h-5 text-indigo-500" />
                 <CardTitle className="text-base">Technology Stack</CardTitle>
               </div>
-              <CardDescription>Architectural decisions and framework choices</CardDescription>
+              <CardDescription>Configure your architectural choices. Changing these will trigger a refactor.</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {/* Frontend */}
-                <div className="p-3 rounded-lg bg-background/50 border space-y-2">
+                <div className="p-3 rounded-lg bg-background/50 border space-y-3">
                   <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                     <Code className="w-4 h-4" /> Frontend
                   </div>
-                  <div className="space-y-1">
-                    <div className="font-medium">{schema.techStack?.frontend?.framework || 'React'}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {schema.techStack?.frontend?.language || 'TypeScript'} ��� {schema.techStack?.frontend?.styling || 'Tailwind'}
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
+                      <Select 
+                        value={pendingStack.frontend.framework} 
+                        onValueChange={(v) => handleStackChange('frontend', 'framework', v)}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="React">React</SelectItem>
+                          <SelectItem value="Vue">Vue</SelectItem>
+                          <SelectItem value="Svelte">Svelte</SelectItem>
+                          <SelectItem value="HTML/JS">Vanilla JS</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-muted-foreground font-bold">Styling</label>
+                      <Select 
+                        value={pendingStack.frontend.styling} 
+                        onValueChange={(v) => handleStackChange('frontend', 'styling', v)}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Tailwind CSS">Tailwind CSS</SelectItem>
+                          <SelectItem value="CSS Modules">CSS Modules</SelectItem>
+                          <SelectItem value="Styled Components">Styled Components</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </div>
                 {/* Backend */}
-                <div className="p-3 rounded-lg bg-background/50 border space-y-2">
+                <div className="p-3 rounded-lg bg-background/50 border space-y-3">
                   <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                     <Server className="w-4 h-4" /> Backend
                   </div>
-                  <div className="space-y-1">
-                    <div className="font-medium">{schema.techStack?.backend?.runtime || 'Node.js'}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {schema.techStack?.backend?.framework || 'Hono'} • {schema.techStack?.backend?.type || 'Serverless'}
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-muted-foreground font-bold">Runtime</label>
+                      <Select 
+                        value={pendingStack.backend.runtime} 
+                        onValueChange={(v) => handleStackChange('backend', 'runtime', v)}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Node.js">Node.js</SelectItem>
+                          <SelectItem value="Python">Python</SelectItem>
+                          <SelectItem value="Go">Go</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
+                      <Select 
+                        value={pendingStack.backend.framework} 
+                        onValueChange={(v) => handleStackChange('backend', 'framework', v)}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Hono">Hono</SelectItem>
+                          <SelectItem value="Express">Express</SelectItem>
+                          <SelectItem value="FastAPI">FastAPI</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </div>
                 {/* Database */}
-                <div className="p-3 rounded-lg bg-background/50 border space-y-2">
+                <div className="p-3 rounded-lg bg-background/50 border space-y-3">
                   <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                     <Database className="w-4 h-4" /> Database
                   </div>
-                  <div className="space-y-1">
-                    <div className="font-medium">{schema.techStack?.database?.type || 'SQLite'}</div>
-                    <div className="text-xs text-muted-foreground">
-                      ORM: {schema.techStack?.database?.orm || 'Drizzle'}
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-muted-foreground font-bold">Type</label>
+                      <Select 
+                        value={pendingStack.database.type} 
+                        onValueChange={(v) => handleStackChange('database', 'type', v)}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="SQLite">SQLite</SelectItem>
+                          <SelectItem value="PostgreSQL">PostgreSQL</SelectItem>
+                          <SelectItem value="MongoDB">MongoDB</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-muted-foreground font-bold">ORM</label>
+                      <Select 
+                        value={pendingStack.database.orm} 
+                        onValueChange={(v) => handleStackChange('database', 'orm', v)}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Drizzle">Drizzle</SelectItem>
+                          <SelectItem value="Prisma">Prisma</SelectItem>
+                          <SelectItem value="None">None</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </div>
                 {/* Infrastructure */}
-                <div className="p-3 rounded-lg bg-background/50 border space-y-2">
+                <div className="p-3 rounded-lg bg-background/50 border space-y-3">
                   <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                     <Cloud className="w-4 h-4" /> Infrastructure
                   </div>
-                  <div className="space-y-1">
-                    <div className="font-medium">{schema.techStack?.infrastructure?.provider || 'Cloudflare'}</div>
-                    <div className="text-xs text-muted-foreground">
-                      Type: {schema.techStack?.infrastructure?.type || 'Edge'}
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-muted-foreground font-bold">Provider</label>
+                      <Select 
+                        value={pendingStack.infrastructure.provider} 
+                        onValueChange={(v) => handleStackChange('infrastructure', 'provider', v)}
+                      >
+                        <SelectTrigger className="h-8 text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Cloudflare Workers">Cloudflare</SelectItem>
+                          <SelectItem value="Vercel">Vercel</SelectItem>
+                          <SelectItem value="Netlify">Netlify</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] uppercase text-muted-foreground font-bold">Type</label>
+                      <div className="h-8 flex items-center px-3 text-xs border rounded-md bg-muted/50 text-muted-foreground">
+                        {pendingStack.infrastructure.type}
+                      </div>
                     </div>
                   </div>
                 </div>

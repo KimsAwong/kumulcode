@@ -267,6 +267,7 @@ const REACT_STARTER_SCHEMA: AppSchema = {
     description: "A modern React application with Vite and Tailwind CSS",
     version: "0.1.0"
   },
+  pipelineStatus: 'complete',
   techStack: {
     frontend: {
       framework: "React",
@@ -685,6 +686,7 @@ const SAAS_STARTER_SCHEMA: AppSchema = {
     description: "Enterprise-ready template with Auth, Database & API patterns",
     version: "0.1.0"
   },
+  pipelineStatus: 'complete',
   techStack: {
     frontend: {
       framework: "React",
@@ -1046,6 +1048,7 @@ const MONOREPO_STARTER_SCHEMA: AppSchema = {
     description: "Multi-platform workspace (Web, Mobile, Desktop, API)",
     version: "0.1.0"
   },
+  pipelineStatus: 'complete',
   techStack: {
     frontend: {
       framework: "React, React Native, Electron",

@@ -51,7 +51,10 @@ const PreviewStatus = () => {
     </div>
   );
 };
-export function PreviewPanel() {
+interface PreviewPanelProps {
+  onRefactor?: (prompt: string) => void;
+}
+export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
   const files = useVirtualFS(s => s.files);
   const appSchema = useVirtualFS(s => s.appSchema);
   const snapshots = useVirtualFS(s => s.snapshots);
@@ -335,7 +338,7 @@ export function PreviewPanel() {
           </ResizablePanelGroup>
         </TabsContent>
         <TabsContent value="blueprint" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
-          <SchemaViewer schema={appSchema} />
+          <SchemaViewer schema={appSchema} onRefactor={onRefactor} />
         </TabsContent>
       </Tabs>
     </div>

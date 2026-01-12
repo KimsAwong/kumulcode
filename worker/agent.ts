@@ -21,9 +21,10 @@ export class ChatAgent extends Agent<Env, ChatState> {
     },
     appSchema: {
       metadata: { name: 'Untitled App', description: 'A new application', version: '0.1.0' },
+      pipelineStatus: 'planning',
       techStack: {
-        frontend: { 
-          framework: 'React', 
+        frontend: {
+          framework: 'React',
           language: 'TypeScript', 
           styling: 'Tailwind CSS', 
           buildTool: 'Vite',

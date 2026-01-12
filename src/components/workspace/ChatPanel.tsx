@@ -102,6 +102,14 @@ export function ChatPanel() {
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
   // Check for error logs efficiently
   const hasErrors = useLogStore(s => s.logs.some(l => l.method === 'error'));
+  // Listen for external triggers (e.g. from SchemaViewer)
+  useEffect(() => {
+    const handleTrigger = (e: CustomEvent<string>) => {
+      handleSubmit(undefined, e.detail);
+    };
+    window.addEventListener('aether-trigger-message', handleTrigger as EventListener);
+    return () => window.removeEventListener('aether-trigger-message', handleTrigger as EventListener);
+  }, []);
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });

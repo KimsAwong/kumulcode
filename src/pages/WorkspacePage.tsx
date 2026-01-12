@@ -96,6 +96,10 @@ export function WorkspacePage() {
       toast.error('Failed to update settings');
     }
   };
+  const handleRefactor = (prompt: string) => {
+    // Dispatch event for ChatPanel to pick up
+    window.dispatchEvent(new CustomEvent('aether-trigger-message', { detail: prompt }));
+  };
   return (
     <AppLayout className="h-screen overflow-hidden" contentClassName="p-0 h-full max-w-none">
       <div className="h-[calc(100vh-3.5rem)] md:h-screen w-full bg-background overflow-hidden flex flex-col relative">
@@ -132,7 +136,7 @@ export function WorkspacePage() {
                 <ChatPanel />
               </TabsContent>
               <TabsContent value="preview" className="flex-1 m-0 h-full overflow-hidden">
-                <PreviewPanel />
+                <PreviewPanel onRefactor={handleRefactor} />
               </TabsContent>
             </Tabs>
           ) : (
@@ -142,7 +146,7 @@ export function WorkspacePage() {
               </ResizablePanel>
               <ResizableHandle withHandle />
               <ResizablePanel defaultSize={60} className="bg-background">
-                <PreviewPanel />
+                <PreviewPanel onRefactor={handleRefactor} />
               </ResizablePanel>
             </ResizablePanelGroup>
           )}
