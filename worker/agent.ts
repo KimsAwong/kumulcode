@@ -124,8 +124,10 @@ export class ChatAgent extends Agent<Env, ChatState> {
             lastMigratedAt: Date.now()
         };
     }
-    const appliedMigrationIds = currentAppSchema.schemaVersion.appliedMigrations || [];
-    const currentSchemaVersion = currentAppSchema.schemaVersion.currentVersion || "0.0.0";
+    // Create a local reference to ensure TS knows it's defined for the initial read
+    const initialSchemaVersion = currentAppSchema.schemaVersion!;
+    const appliedMigrationIds = initialSchemaVersion.appliedMigrations || [];
+    const currentSchemaVersion = initialSchemaVersion.currentVersion || "0.0.0";
     // Filter and sort applicable migrations
     const migrationsToApply = ALL_MIGRATIONS.filter(migration =>
       !appliedMigrationIds.includes(migration.id) &&
@@ -151,6 +153,14 @@ export class ChatAgent extends Agent<Env, ChatState> {
         // Stop applying further migrations on error to prevent inconsistent state
         break;
       }
+    }
+    // Ensure schemaVersion is present before final check (TS safety)
+    if (!currentAppSchema.schemaVersion) {
+        currentAppSchema.schemaVersion = {
+            currentVersion: "0.0.0",
+            appliedMigrations: appliedMigrationIds,
+            lastMigratedAt: Date.now()
+        };
     }
     // Ensure final schema version is set to current if we are up to date
     if (this.isVersionOlder(currentAppSchema.schemaVersion.currentVersion, CURRENT_SCHEMA_VERSION)) {
@@ -356,7 +366,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
             let errorMessage = 'Sorry, I encountered an error processing your request.';
             // AI Gateway Configuration Error Handling
             if (error?.status === 400 && (JSON.stringify(error).includes("Please configure AI Gateway") || error?.message?.includes("Please configure AI Gateway"))) {
-                errorMessage = "⚠️ **Configuration Error**: Cloudflare AI Gateway is not configured correctly.\n\nPlease ensure `CF_AI_BASE_URL` and `CF_AI_API_KEY` are set in your worker settings or `.dev.vars` file.";
+                errorMessage = "⚠��� **Configuration Error**: Cloudflare AI Gateway is not configured correctly.\n\nPlease ensure `CF_AI_BASE_URL` and `CF_AI_API_KEY` are set in your worker settings or `.dev.vars` file.";
             }
             try {
               writer.write(encoder.encode(errorMessage));
