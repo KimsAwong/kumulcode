@@ -103,6 +103,7 @@ export interface ChatState {
   files: Record<string, FileSystemItem>;
   appSchema?: AppSchema;
   snapshots: Snapshot[];
+  customInstructions?: string;
 }
 export interface SessionInfo {
   id: string;

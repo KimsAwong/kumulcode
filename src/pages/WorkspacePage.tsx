@@ -20,6 +20,7 @@ export function WorkspacePage() {
   const isMobile = useIsMobile();
   const [projectTitle, setProjectTitle] = useState('Loading...');
   const [isSaving, setIsSaving] = useState(false);
+  const [customInstructions, setCustomInstructions] = useState('');
   useEffect(() => {
     if (projectId) {
       // Switch to the correct session
@@ -35,6 +36,9 @@ export function WorkspacePage() {
             }
             if (response.data?.appSchema) {
               setSchema(response.data.appSchema);
+            }
+            if (response.data?.customInstructions) {
+              setCustomInstructions(response.data.customInstructions);
             }
           }
           // Load session info for title
@@ -76,14 +80,28 @@ export function WorkspacePage() {
       toast.error('Failed to download project');
     }
   };
+  const handleUpdateSettings = async (instructions: string) => {
+    try {
+      const response = await chatService.updateProjectSettings(instructions);
+      if (response.success) {
+        setCustomInstructions(instructions);
+      } else {
+        toast.error('Failed to update settings');
+      }
+    } catch (error) {
+      toast.error('Failed to update settings');
+    }
+  };
   return (
     <AppLayout className="h-screen overflow-hidden" contentClassName="p-0 h-full max-w-none">
       <div className="h-[calc(100vh-3.5rem)] md:h-screen w-full bg-background overflow-hidden flex flex-col">
-        <WorkspaceHeader 
-          title={projectTitle} 
+        <WorkspaceHeader
+          title={projectTitle}
           onRename={handleRename}
           onDownload={handleDownload}
           isSaving={isSaving}
+          customInstructions={customInstructions}
+          onUpdateSettings={handleUpdateSettings}
         />
         <div className="flex-1 overflow-hidden">
           {isMobile ? (

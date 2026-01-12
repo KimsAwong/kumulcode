@@ -25,13 +25,14 @@ export class ChatHandler {
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
     appSchema?: AppSchema,
+    customInstructions?: string,
     onChunk?: (chunk: string) => void
   ): Promise<{
     content: string;
     toolCalls?: ToolCall[];
     newSchema?: AppSchema;
   }> {
-    const messages = this.buildConversationMessages(message, conversationHistory, appSchema);
+    const messages = this.buildConversationMessages(message, conversationHistory, appSchema, customInstructions);
     const toolDefinitions = await getToolDefinitions();
     // We need to track if schema changes during execution
     let currentSchema = appSchema;
@@ -45,7 +46,7 @@ export class ChatHandler {
         max_completion_tokens: 16000,
         stream: true,
       });
-      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, onChunk);
+      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, onChunk);
     }
     // Non-streaming response
     const completion = await this.client.chat.completions.create({
@@ -56,7 +57,7 @@ export class ChatHandler {
       max_tokens: 16000,
       stream: false
     });
-    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema);
+    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions);
   }
   private async handleStreamResponse(
     stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>,
@@ -65,6 +66,7 @@ export class ChatHandler {
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
     appSchema: AppSchema | undefined,
+    customInstructions: string | undefined,
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
@@ -111,7 +113,7 @@ export class ChatHandler {
     if (accumulatedToolCalls.length > 0) {
       const { executedTools, newSchema } = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env, finalSchema);
       if (newSchema) finalSchema = newSchema;
-      const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools, finalSchema);
+      const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools, finalSchema, customInstructions);
       return { content: finalResponse, toolCalls: executedTools, newSchema: finalSchema };
     }
     return { content: fullContent, newSchema: finalSchema };
@@ -122,7 +124,8 @@ export class ChatHandler {
     conversationHistory: Message[],
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
-    appSchema: AppSchema | undefined
+    appSchema: AppSchema | undefined,
+    customInstructions?: string
   ) {
     const responseMessage = completion.choices[0]?.message;
     if (!responseMessage) {
@@ -139,7 +142,8 @@ export class ChatHandler {
       conversationHistory,
       responseMessage.tool_calls,
       executedTools,
-      newSchema || appSchema
+      newSchema || appSchema,
+      customInstructions
     );
     return { content: finalResponse, toolCalls: executedTools, newSchema: newSchema || appSchema };
   }
@@ -193,9 +197,10 @@ export class ChatHandler {
     history: Message[],
     openAiToolCalls: ChatCompletionMessageToolCall[],
     toolResults: ToolCall[],
-    appSchema?: AppSchema
+    appSchema?: AppSchema,
+    customInstructions?: string
   ): Promise<string> {
-    const messages = this.buildConversationMessages(userMessage, history, appSchema);
+    const messages = this.buildConversationMessages(userMessage, history, appSchema, customInstructions);
     // Add the assistant's tool call message
     messages.push({
       role: 'assistant',
@@ -224,15 +229,20 @@ export class ChatHandler {
   private buildConversationMessages(
     userMessage: string,
     history: Message[],
-    appSchema?: AppSchema
+    appSchema?: AppSchema,
+    customInstructions?: string
   ): ChatCompletionMessageParam[] {
     const schemaContext = appSchema
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
+    const customInstructionsContext = customInstructions
+      ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
+      : '';
     const systemMessage: ChatCompletionMessageParam = {
       role: 'system',
       content: `You are Aether, an expert Full-Stack AI Architect and Product Consultant.
 Your goal is to build, modify, and deploy web applications based on user requests.
+${customInstructionsContext}
 REQUIREMENT REFINEMENT (CONSULTANT MODE):
 1. **Analyze Intent First**: Before writing any code, analyze the user's request for ambiguity.
 2. **Ask Clarifying Questions**: If the request is vague (e.g., "build a dashboard", "make it better"), DO NOT start coding immediately.

@@ -129,6 +129,22 @@ class ChatService {
       return { success: false, error: 'Failed to undo' };
     }
   }
+  async updateProjectSettings(customInstructions: string): Promise<ChatResponse> {
+    try {
+      const response = await fetch(`${this.baseUrl}/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customInstructions })
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Failed to update settings:', error);
+      return { success: false, error: 'Failed to update settings' };
+    }
+  }
   getSessionId(): string {
     return this.sessionId;
   }
@@ -233,7 +249,7 @@ export const generateSessionTitle = (firstUserMessage?: string): string => {
 };
 export const renderToolCall = (toolCall: ToolCall): string => {
   const result = toolCall.result as WeatherResult | MCPResult | ErrorResult | { content: string } | undefined;
-  if (!result) return `️ ${toolCall.name}: No result`;
+  if (!result) return `��� ${toolCall.name}: No result`;
   if ('error' in result) return `❌ ${toolCall.name}: ${result.error}`;
   if (toolCall.name === 'manage_file') {
     const args = toolCall.arguments as { action: string, path: string };

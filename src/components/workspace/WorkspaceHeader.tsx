@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -9,6 +9,7 @@ import { chatService } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { toast } from 'sonner';
 import { ProjectInfoDialog } from './ProjectInfoDialog';
+import { AISettingsDialog } from './AISettingsDialog';
 import { usePresence } from '@/lib/presence';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -17,14 +18,24 @@ interface WorkspaceHeaderProps {
   onRename: (newTitle: string) => Promise<void>;
   onDownload: () => void;
   isSaving?: boolean;
+  customInstructions?: string;
+  onUpdateSettings?: (instructions: string) => Promise<void>;
 }
-export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ 
+  title, 
+  onRename, 
+  onDownload, 
+  isSaving,
+  customInstructions = '',
+  onUpdateSettings
+}: WorkspaceHeaderProps) {
   const { projectId } = useParams();
   const [isEditing, setIsEditing] = useState(false);
   const [tempTitle, setTempTitle] = useState(title);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isUndoing, setIsUndoing] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
@@ -78,6 +89,12 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
       toast.error('Failed to undo');
     } finally {
       setIsUndoing(false);
+    }
+  };
+  const handleSaveSettings = async (instructions: string) => {
+    if (onUpdateSettings) {
+      await onUpdateSettings(instructions);
+      toast.success('AI instructions updated');
     }
   };
   return (
@@ -163,6 +180,16 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
           variant="ghost"
           size="sm"
           className="h-8 gap-2 text-muted-foreground hover:text-foreground"
+          onClick={() => setIsSettingsOpen(true)}
+          title="AI Settings"
+        >
+          <Settings className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline text-xs">Settings</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-2 text-muted-foreground hover:text-foreground"
           onClick={() => setIsInfoOpen(true)}
           title="Project Info"
         >
@@ -207,6 +234,12 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
         title={title}
         files={files}
         createdAt={Date.now()} // Fallback since we don't have exact date in header props
+      />
+      <AISettingsDialog
+        open={isSettingsOpen}
+        onOpenChange={setIsSettingsOpen}
+        currentInstructions={customInstructions}
+        onSave={handleSaveSettings}
       />
     </header>
   );

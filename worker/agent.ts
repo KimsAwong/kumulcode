@@ -27,7 +27,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
       database: { models: [] },
       features: []
     },
-    snapshots: []
+    snapshots: [],
+    customInstructions: ''
   };
   /**
    * Initialize chat handler when agent starts
@@ -62,6 +63,13 @@ export class ChatAgent extends Agent<Env, ChatState> {
         snapshots: []
       });
     }
+    // Ensure customInstructions exists
+    if (this.state.customInstructions === undefined) {
+      this.setState({
+        ...this.state,
+        customInstructions: ''
+      });
+    }
     console.log(`ChatAgent ${this.name} initialized with session ${this.state.sessionId}`);
   }
   /**
@@ -91,6 +99,9 @@ export class ChatAgent extends Agent<Env, ChatState> {
       }
       if (method === 'POST' && url.pathname === '/undo') {
         return this.handleUndo();
+      }
+      if (method === 'POST' && url.pathname === '/settings') {
+        return this.handleUpdateSettings(await request.json());
       }
       return Response.json({
         success: false,
@@ -144,6 +155,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
       // Create working copies
       const workingFiles = JSON.parse(JSON.stringify(this.state.files));
       const currentSchema = this.state.appSchema;
+      const customInstructions = this.state.customInstructions;
       if (stream) {
         const { readable, writable } = new TransformStream();
         const writer = writable.getWriter();
@@ -157,6 +169,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
               workingFiles,
               this.env,
               currentSchema,
+              customInstructions,
               (chunk: string) => {
                 try {
                   this.setState({
@@ -210,7 +223,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
         this.state.messages,
         workingFiles,
         this.env,
-        currentSchema
+        currentSchema,
+        customInstructions
       );
       const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
       this.setState({
@@ -315,6 +329,17 @@ export class ChatAgent extends Agent<Env, ChatState> {
       appSchema: lastSnapshot.appSchema,
       snapshots: remainingSnapshots,
       messages: [...this.state.messages, undoMsg]
+    });
+    return Response.json({
+      success: true,
+      data: this.state
+    });
+  }
+  private handleUpdateSettings(body: { customInstructions: string }): Response {
+    const { customInstructions } = body;
+    this.setState({
+      ...this.state,
+      customInstructions
     });
     return Response.json({
       success: true,
