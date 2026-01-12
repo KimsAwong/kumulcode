@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
-import { ChevronRight, ChevronDown, File, Folder, FolderOpen, FileJson, FileCode, FileType, Plus, FolderPlus, Trash2 } from 'lucide-react';
+import { ChevronRight, ChevronDown, File, Folder, FolderOpen, FileJson, FileCode, FileType, Plus, FolderPlus, Trash2, Copy } from 'lucide-react';
 import { useVirtualFS, type FileSystemItem } from '@/lib/virtual-fs';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { toast } from 'sonner';
 interface FileTreeNodeProps {
   item: FileSystemItem;
   level: number;
@@ -111,6 +112,14 @@ export function FileExplorer() {
     if (!selected) return 'root';
     return selected.type === 'folder' ? selected.id : (selected.parentId || 'root');
   };
+  // Helper to get full path for copy
+  const getFullPath = (fileId: string): string => {
+    const file = files[fileId];
+    if (!file) return '';
+    if (!file.parentId || file.parentId === 'root') return file.name;
+    const parentPath = getFullPath(file.parentId);
+    return parentPath ? `${parentPath}/${file.name}` : file.name;
+  };
   const handleCreateFile = () => {
     const name = window.prompt("Enter file name (e.g., Component.tsx):");
     if (name) {
@@ -131,6 +140,13 @@ export function FileExplorer() {
         deleteItem(selectedFileId);
         selectFile(null);
       }
+    }
+  };
+  const handleCopyPath = () => {
+    if (selectedFileId) {
+      const path = getFullPath(selectedFileId);
+      navigator.clipboard.writeText(path);
+      toast.success(`Copied path: ${path}`);
     }
   };
   return (
@@ -156,6 +172,20 @@ export function FileExplorer() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent>New Folder</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6"
+                  onClick={handleCopyPath}
+                  disabled={!selectedFileId}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Copy Path</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
