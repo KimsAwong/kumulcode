@@ -137,7 +137,7 @@ export function HomePage() {
     try {
       const response = await chatService.updateSessionTitle(sessionToRename.id, newTitle);
       if (response.success) {
-        setSessions(prev => prev.map(s => 
+        setSessions(prev => prev.map(s =>
           s.id === sessionToRename.id ? { ...s, title: newTitle } : s
         ));
         toast.success('Project renamed');
@@ -191,7 +191,7 @@ export function HomePage() {
               onClick={() => setIsManifestoOpen(true)}
             >
               <Sparkles className="w-4 h-4" />
-              <span>Introducing Demiurge</span>
+              <span>Introducing KumulCode</span>
               <div className="w-px h-3 bg-indigo-500/30 mx-1" />
               <span className="text-xs opacity-80 hover:underline">Read our Manifesto</span>
             </motion.div>
@@ -212,7 +212,7 @@ export function HomePage() {
               transition={{ duration: 0.6, delay: 0.2 }}
               className="text-xl md:text-2xl text-muted-foreground max-w-2xl mx-auto text-pretty font-light"
             >
-              Demiurge is the visionary AI architect that transforms your intent into production-ready, full-stack applications.
+              KumulCode is the visionary AI architect that transforms your intent into production-ready, full-stack applications.
             </motion.p>
             {/* Template Selection */}
             <motion.div
@@ -235,7 +235,7 @@ export function HomePage() {
                   <span className="font-semibold">Blank Canvas</span>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Pure creation. Start with an empty void and let Demiurge architect your vision from first principles.
+                  Pure creation. Start with an empty void and let KumulCode architect your vision from first principles.
                 </p>
               </div>
               <div
@@ -424,7 +424,7 @@ export function HomePage() {
                     </div>
                     <h3 className="font-medium text-lg">No visions realized yet</h3>
                     <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-                      The canvas is blank. Create your first project to start building with Demiurge.
+                      The canvas is blank. Create your first project to start building with KumulCode.
                     </p>
                   </div>
                 </motion.div>

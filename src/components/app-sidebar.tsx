@@ -24,9 +24,9 @@ export function AppSidebar(): JSX.Element {
       <SidebarHeader>
         <div className="flex items-center gap-2 px-2 py-1">
           <div className="h-6 w-6 rounded-md bg-gradient-to-br from-indigo-600 to-purple-600 flex items-center justify-center shadow-sm">
-            <span className="text-xs font-bold text-white">D</span>
+            <span className="text-xs font-bold text-white">K</span>
           </div>
-          <span className="text-sm font-bold tracking-tight">Demiurge</span>
+          <span className="text-sm font-bold tracking-tight">KumulCode</span>
         </div>
         <SidebarInput placeholder="Search projects..." />
       </SidebarHeader>

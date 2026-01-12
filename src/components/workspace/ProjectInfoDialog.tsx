@@ -52,7 +52,7 @@ export function ProjectInfoDialog({
     };
   }, [files]);
   const activityData = useMemo(() => generateActivityData(title), [title]);
-  const mockShareUrl = `https://demiurge.app/p/${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Math.floor(Math.random() * 10000)}`;
+  const mockShareUrl = `https://kumulcode.app/p/${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Math.floor(Math.random() * 10000)}`;
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(mockShareUrl);
     setIsCopied(true);
@@ -177,7 +177,7 @@ export function ProjectInfoDialog({
                     <div>
                       <div className="font-semibold text-lg">{appSchema.techStack.frontend.framework}</div>
                       <div className="text-xs text-muted-foreground mt-1">
-                        {appSchema.techStack.frontend.language} • {appSchema.techStack.frontend.styling}
+                        {appSchema.techStack.frontend.language} �� {appSchema.techStack.frontend.styling}
                       </div>
                     </div>
                   </CardContent>
@@ -229,7 +229,7 @@ export function ProjectInfoDialog({
               <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground border rounded-lg border-dashed">
                 <Cpu className="w-12 h-12 mb-3 opacity-20" />
                 <p>No architecture defined yet.</p>
-                <p className="text-xs mt-1">Ask Aether to plan your app stack.</p>
+                <p className="text-xs mt-1">Ask KumulCode to plan your app stack.</p>
               </div>
             )}
           </TabsContent>

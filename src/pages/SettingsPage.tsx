@@ -192,7 +192,7 @@ export function SettingsPage() {
                 <div className="space-y-0.5">
                   <Label className="text-base">Anonymous Telemetry</Label>
                   <p className="text-sm text-muted-foreground">
-                    Help improve Aether by sending anonymous usage data.
+                    Help improve KumulCode by sending anonymous usage data.
                   </p>
                 </div>
                 <Switch

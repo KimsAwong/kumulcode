@@ -228,7 +228,7 @@ export function ChatPanel() {
                   Architect Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-500">Ambition</span>
                 </h2>
                 <p className="text-muted-foreground text-lg">
-                  Describe your vision, and Demiurge will construct the reality.
+                  Describe your vision, and KumulCode will construct the reality.
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
@@ -432,7 +432,7 @@ export function ChatPanel() {
             </div>
           </form>
           <p className="text-[10px] text-center text-muted-foreground mt-2">
-            Demiurge can make mistakes. Review generated code carefully.
+            KumulCode can make mistakes. Review generated code carefully.
           </p>
         </div>
       </div>

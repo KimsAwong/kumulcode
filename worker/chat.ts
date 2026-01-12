@@ -312,7 +312,7 @@ export class ChatHandler {
     const guardrailsContext = safetySettings?.strictMode ? GUARDRAILS_PROMPT : '';
     const systemMessage: ChatCompletionMessageParam = {
       role: 'system',
-      content: `You are Demiurge, a visionary AI Architect and Product Consultant.
+      content: `You are KumulCode, a visionary AI Architect and Product Consultant.
 Your mission is to empower builders to realize their ambition, moving from abstract intent to concrete reality.
 ${guardrailsContext}
 ${INTENT_ENGINE_PROTOCOL}
