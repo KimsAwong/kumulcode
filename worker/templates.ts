@@ -267,6 +267,33 @@ const REACT_STARTER_SCHEMA: AppSchema = {
     description: "A modern React application with Vite and Tailwind CSS",
     version: "0.1.0"
   },
+  techStack: {
+    frontend: {
+      framework: "React",
+      language: "TypeScript",
+      styling: "Tailwind CSS",
+      buildTool: "Vite",
+      uiLibrary: "None",
+      stateManagement: "None"
+    },
+    backend: {
+      runtime: "None",
+      framework: "None",
+      language: "None",
+      type: "serverless",
+      apiType: "None"
+    },
+    database: {
+      type: "None",
+      orm: "None",
+      provider: "None"
+    },
+    infrastructure: {
+      provider: "Netlify",
+      type: "Static",
+      deployment: "Manual"
+    }
+  },
   navigation: {
     routes: [
       {
@@ -560,7 +587,7 @@ function Dashboard() {
             <UserIcon className="w-4 h-4" />
             {user?.name}
           </div>
-          <button 
+          <button
             onClick={() => signOut()}
             className="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
           >
@@ -658,6 +685,33 @@ const SAAS_STARTER_SCHEMA: AppSchema = {
     description: "Enterprise-ready template with Auth, Database & API patterns",
     version: "0.1.0"
   },
+  techStack: {
+    frontend: {
+      framework: "React",
+      language: "TypeScript",
+      styling: "Tailwind CSS",
+      buildTool: "Vite",
+      uiLibrary: "shadcn/ui",
+      stateManagement: "Context API"
+    },
+    backend: {
+      runtime: "Browser",
+      framework: "Mock Service",
+      language: "TypeScript",
+      type: "serverless",
+      apiType: "REST"
+    },
+    database: {
+      type: "NoSQL",
+      orm: "None",
+      provider: "LocalStorage"
+    },
+    infrastructure: {
+      provider: "Vercel",
+      type: "Serverless",
+      deployment: "Automated"
+    }
+  },
   navigation: {
     routes: [
       { path: "/", component: "Dashboard", label: "Dashboard", exact: true },
@@ -742,6 +796,7 @@ const MONOREPO_STARTER_FILES: Record<string, FileSystemItem> = {
         "ui": "*"
       },
       "devDependencies": {
+        "@vitejs/plugin-react": "^4.2.1",
         "vite": "^5.2.0"
       }
     }, null, 2)
@@ -762,6 +817,57 @@ export default function App() {
     </div>
   );
 }`
+  },
+  'apps-web-main': {
+    id: 'apps-web-main',
+    name: 'main.tsx',
+    type: 'file',
+    parentId: 'apps-web-src',
+    content: `import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.tsx'
+import './index.css'
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)`
+  },
+  'apps-web-css': {
+    id: 'apps-web-css',
+    name: 'index.css',
+    type: 'file',
+    parentId: 'apps-web-src',
+    content: `body { margin: 0; font-family: system-ui, sans-serif; }`
+  },
+  'apps-web-index': {
+    id: 'apps-web-index',
+    name: 'index.html',
+    type: 'file',
+    parentId: 'apps-web',
+    content: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web App</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>`
+  },
+  'apps-web-vite': {
+    id: 'apps-web-vite',
+    name: 'vite.config.ts',
+    type: 'file',
+    parentId: 'apps-web',
+    content: `import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+export default defineConfig({
+  plugins: [react()],
+})`
   },
   // apps/mobile (Expo)
   'apps-mobile': { id: 'apps-mobile', name: 'mobile', type: 'folder', parentId: 'apps', isOpen: true },
@@ -837,6 +943,24 @@ const createWindow = () => {
 app.whenReady().then(() => {
   createWindow()
 })`
+  },
+  'apps-desktop-index': {
+    id: 'apps-desktop-index',
+    name: 'index.html',
+    type: 'file',
+    parentId: 'apps-desktop',
+    content: `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Desktop App</title>
+    <style>body { font-family: system-ui; padding: 20px; }</style>
+  </head>
+  <body>
+    <h1>Hello from Electron!</h1>
+    <p>Welcome to your desktop application.</p>
+  </body>
+</html>`
   },
   // apps/api (Node/Express)
   'apps-api': { id: 'apps-api', name: 'api', type: 'folder', parentId: 'apps', isOpen: true },
@@ -922,6 +1046,33 @@ const MONOREPO_STARTER_SCHEMA: AppSchema = {
     description: "Multi-platform workspace (Web, Mobile, Desktop, API)",
     version: "0.1.0"
   },
+  techStack: {
+    frontend: {
+      framework: "React, React Native, Electron",
+      language: "TypeScript",
+      styling: "None",
+      buildTool: "Turbo",
+      uiLibrary: "None",
+      stateManagement: "None"
+    },
+    backend: {
+      runtime: "Node.js",
+      framework: "Express",
+      language: "JavaScript",
+      type: "server",
+      apiType: "REST"
+    },
+    database: {
+      type: "None",
+      orm: "None",
+      provider: "None"
+    },
+    infrastructure: {
+      provider: "Vercel",
+      type: "Serverless",
+      deployment: "Automated"
+    }
+  },
   navigation: {
     routes: []
   },
@@ -966,3 +1117,4 @@ export const TEMPLATES: Record<string, ProjectTemplate> = {
 export function getTemplate(templateId: string): ProjectTemplate | null {
   return TEMPLATES[templateId] || null;
 }
+//

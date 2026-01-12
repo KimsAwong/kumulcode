@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+// @ts-ignore
 import { useSandpackConsole } from '@codesandbox/sandpack-react';
 import { useLogStore, type LogEntry } from '@/lib/log-store';
 

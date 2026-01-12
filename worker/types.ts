@@ -76,20 +76,25 @@ export interface TechStack {
     language: string;
     styling: string;
     buildTool: string;
+    uiLibrary: string;
+    stateManagement: string;
   };
   backend: {
     runtime: string;
     framework: string;
     language: string;
     type: 'serverless' | 'server';
+    apiType: string;
   };
   database: {
     type: string;
     orm: string;
+    provider: string;
   };
   infrastructure: {
     provider: string;
     type: string;
+    deployment: string;
   };
 }
 export interface AppSchema {

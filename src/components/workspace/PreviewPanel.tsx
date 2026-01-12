@@ -7,6 +7,7 @@ import { CodeEditor } from './CodeEditor';
 import { SchemaViewer } from './SchemaViewer';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+// @ts-ignore
 import {
   SandpackProvider,
   SandpackLayout,

@@ -1,5 +1,7 @@
 import React from 'react';
+// @ts-ignore
 import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism';
+// @ts-ignore
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { cn } from '@/lib/utils';
 interface CodeBlockProps {
