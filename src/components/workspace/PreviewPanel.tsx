@@ -11,6 +11,7 @@ import {
   SandpackProvider,
   SandpackLayout,
   SandpackPreview,
+  SandpackConsole,
   useSandpack,
 } from '@codesandbox/sandpack-react';
 import { buildFilePaths, getDependencies } from '@/lib/file-utils';
@@ -18,6 +19,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { chatService } from '@/lib/chat';
 import { useDebounce } from 'react-use';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 // Custom refresh button component that uses Sandpack context
 const RefreshButton = () => {
   const { sandpack } = useSandpack();
@@ -42,6 +44,7 @@ export function PreviewPanel() {
   const { isDark } = useTheme();
   const [key, setKey] = useState(0); // Force remount on hard refresh
   const [isSyncing, setIsSyncing] = useState(false);
+  const [showConsole, setShowConsole] = useState(false);
   // Transform VFS to Sandpack format
   const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
   const dependencies = useMemo(() => getDependencies(files), [files]);
@@ -112,6 +115,15 @@ export function PreviewPanel() {
                 <Smartphone className="w-3.5 h-3.5" />
               </Button>
             </div>
+            <Button
+                variant="ghost"
+                size="icon"
+                className={cn("h-7 w-7 rounded-sm", showConsole && "bg-accent text-accent-foreground")}
+                onClick={() => setShowConsole(!showConsole)}
+                title="Toggle Console"
+            >
+                <Terminal className="w-3.5 h-3.5" />
+            </Button>
             <div className="h-4 w-px bg-border mx-1" />
             <Button
               size="sm"
@@ -123,7 +135,7 @@ export function PreviewPanel() {
             </Button>
           </div>
         </div>
-        <TabsContent value="preview" className="flex-1 m-0 relative bg-zinc-900 h-full overflow-hidden">
+        <TabsContent value="preview" className="flex-1 m-0 relative bg-zinc-900 h-full overflow-hidden flex flex-col">
           {hasFiles ? (
             <SandpackProvider
               key={key}
@@ -143,13 +155,20 @@ export function PreviewPanel() {
               }}
               className="h-full w-full"
             >
-              <SandpackLayout className="h-full w-full !rounded-none !border-0">
-                <SandpackPreview
-                  showNavigator={true}
-                  showOpenInCodeSandbox={false}
-                  showRefreshButton={true}
-                  className="h-full w-full"
-                />
+              <SandpackLayout className="h-full w-full !rounded-none !border-0 flex flex-col">
+                <div className="flex-1 relative h-full">
+                    <SandpackPreview
+                    showNavigator={true}
+                    showOpenInCodeSandbox={false}
+                    showRefreshButton={true}
+                    className="h-full w-full"
+                    />
+                </div>
+                {showConsole && (
+                    <div className="h-48 border-t border-white/10 bg-black shrink-0">
+                        <SandpackConsole className="h-full w-full" />
+                    </div>
+                )}
               </SandpackLayout>
             </SandpackProvider>
           ) : (

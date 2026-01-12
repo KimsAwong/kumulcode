@@ -135,9 +135,9 @@ export class ChatHandler {
     }
     const { executedTools, newSchema } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema);
     const finalResponse = await this.generateToolResponse(
-      message, 
-      conversationHistory, 
-      responseMessage.tool_calls, 
+      message,
+      conversationHistory,
+      responseMessage.tool_calls,
       executedTools,
       newSchema || appSchema
     );
@@ -264,6 +264,12 @@ ARCHITECTURAL STANDARDS:
      \`\`\`
    - **Responsive Grids**: Use \`grid-cols-1 md:grid-cols-2 lg:grid-cols-3\` for card layouts.
    - **Spacing**: Use consistent spacing scales (space-y-4, gap-6, etc.).
+5. **Data Persistence (CRITICAL)**:
+   - This is a **browser-based environment**. You CANNOT run real backend servers (Node/Python/Go).
+   - You MUST implement 'backend' functionality using **Client-Side Mock Services**.
+   - Create a \`src/lib/storage.ts\` or \`src/lib/api.ts\` that uses \`localStorage\` to persist data.
+   - Simulate network delays using \`await new Promise(resolve => setTimeout(resolve, 500));\`.
+   - This allows the user to 'Save', 'Load', and 'Delete' data in the preview as if a real backend existed.
 GUIDELINES:
 1. Use 'manage_file' with action='write' to create files.
 2. Use 'manage_schema' to plan the app structure.
@@ -273,6 +279,7 @@ GUIDELINES:
 6. Be concise in your explanations but thorough in your code.
 7. If you need to see the current files, use 'manage_file' with action='list'.
 8. **CRITICAL**: Before modifying an existing file, ALWAYS use 'manage_file' with action='read' to get its current content. This prevents overwriting code you haven't seen.
+9. When asked for a backend or database, ALWAYS implement the LocalStorage Mock pattern described above.
 ${schemaContext}
 CURRENT ENVIRONMENT:
 - React 18 + Vite
@@ -281,7 +288,7 @@ CURRENT ENVIRONMENT:
 - Framer Motion
 `
     };
-    const historyMessages: ChatCompletionMessageParam[] = history.slice(-10).map(m => {
+    const historyMessages: ChatCompletionMessageParam = history.slice(-10).map(m => {
       if (m.role === 'user') {
         return { role: 'user', content: m.content || '' };
       }
