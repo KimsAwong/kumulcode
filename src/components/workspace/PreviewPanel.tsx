@@ -20,6 +20,7 @@ import { chatService } from '@/lib/chat';
 import { useDebounce } from 'react-use';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { LogCapture } from './LogCapture';
 // Custom refresh button component that uses Sandpack context
 const RefreshButton = () => {
   const { sandpack } = useSandpack();
@@ -155,6 +156,7 @@ export function PreviewPanel() {
               }}
               className="h-full w-full"
             >
+              <LogCapture />
               <SandpackLayout className="h-full w-full !rounded-none !border-0 flex flex-col">
                 <div className="flex-1 relative h-full">
                     <SandpackPreview

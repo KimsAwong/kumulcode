@@ -1,14 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Paperclip, Mic, Wrench, ChevronDown, ChevronRight, Terminal, CheckCircle2, Loader2 } from 'lucide-react';
+import { Send, Bot, User, Paperclip, Mic, Wrench, ChevronDown, ChevronRight, Terminal, CheckCircle2, Loader2, Bug } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { chatService, renderToolCall } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
+import { useLogStore } from '@/lib/log-store';
 import type { Message, ToolCall } from '../../../worker/types';
 // Helper component for tool calls
 function ToolCallItem({ toolCall }: { toolCall: ToolCall }) {
@@ -87,15 +89,24 @@ export function ChatPanel() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
+  const [attachDebug, setAttachDebug] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Zustand selectors
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
+  // Check for error logs efficiently
+  const hasErrors = useLogStore(s => s.logs.some(l => l.method === 'error'));
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, isTyping, streamingContent]);
+  // Reset attachDebug if no errors exist
+  useEffect(() => {
+    if (!hasErrors) {
+      setAttachDebug(false);
+    }
+  }, [hasErrors]);
   // Load initial messages
   useEffect(() => {
     const loadMessages = async () => {
@@ -115,10 +126,21 @@ export function ChatPanel() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isTyping) return;
+    let content = input.trim();
+    // Append debug logs if attached
+    if (attachDebug && hasErrors) {
+      const allLogs = useLogStore.getState().logs;
+      const errorLogs = allLogs.filter(l => l.method === 'error');
+      if (errorLogs.length > 0) {
+        const logContext = errorLogs.map(l => `[${l.method.toUpperCase()}] ${l.data.join(' ')}`).join('\n');
+        content += `\n\n[CONTEXT: Recent Console Errors]\n${logContext}`;
+      }
+      setAttachDebug(false);
+    }
     const userMsg: Message = {
       id: crypto.randomUUID(),
       role: 'user',
-      content: input.trim(),
+      content: content,
       timestamp: Date.now()
     };
     setMessages(prev => [...prev, userMsg]);
@@ -188,8 +210,8 @@ export function ChatPanel() {
                 )}>
                   <div className={cn(
                     "px-4 py-3 rounded-2xl text-sm shadow-sm w-full",
-                    msg.role === 'user' 
-                      ? "bg-primary text-primary-foreground rounded-tr-sm" 
+                    msg.role === 'user'
+                      ? "bg-primary text-primary-foreground rounded-tr-sm"
                       : "bg-muted/50 border rounded-tl-sm"
                   )}>
                     {msg.content && <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>}
@@ -261,6 +283,29 @@ export function ChatPanel() {
               disabled={isTyping}
             />
             <div className="flex gap-1 shrink-0">
+              {hasErrors && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className={cn(
+                          "h-9 w-9 transition-colors",
+                          attachDebug ? "text-red-500 bg-red-500/10 hover:bg-red-500/20" : "text-muted-foreground hover:text-red-500"
+                        )}
+                        onClick={() => setAttachDebug(!attachDebug)}
+                      >
+                        <Bug className="w-4 h-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {attachDebug ? "Detach console errors" : "Attach console errors"}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
               {input.trim() ? (
                 <Button type="submit" size="icon" className="h-9 w-9 bg-blue-600 hover:bg-blue-700 text-white shadow-sm" disabled={isTyping}>
                   <Send className="w-4 h-4" />

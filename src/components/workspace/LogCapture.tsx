@@ -6,9 +6,9 @@ export function LogCapture() {
   const setLogs = useLogStore(s => s.setLogs);
   useEffect(() => {
     // Map Sandpack logs to our store format
-    const mappedLogs: LogEntry[] = logs.map((l: any) => ({
+    const mappedLogs: LogEntry[] = logs.map(l => ({
       method: l.method as 'log' | 'warn' | 'error' | 'info',
-      data: l.data?.map((d: any) => {
+      data: l.data?.map(d => {
         if (typeof d === 'object') {
             try {
                 return JSON.stringify(d);
