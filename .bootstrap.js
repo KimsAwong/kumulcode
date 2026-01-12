@@ -87,7 +87,8 @@ function runSetupCommands() {
     "bun add framer-motion",
     "bun add react-use",
     "bun add jszip file-saver @types/file-saver",
-    "bun add zod"
+    "bun add zod",
+    "bun add canvas-confetti"
 ];
     
     if (commands.length === 0) {
