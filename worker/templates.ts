@@ -590,7 +590,7 @@ function Dashboard() {
             <UserIcon className="w-4 h-4" />
             {user?.name}
           </div>
-          <button
+          <button 
             onClick={() => signOut()}
             className="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
           >
@@ -1044,7 +1044,7 @@ export * from './Button';`
     content: `import React from 'react';
 export const Button = ({ children, onClick }: { children: React.ReactNode, onClick?: () => void }) => {
   return (
-    <button
+    <button 
       onClick={onClick}
       style={{ padding: '8px 16px', background: 'blue', color: 'white', borderRadius: '4px' }}
     >
@@ -1457,6 +1457,273 @@ const SVELTE_STARTER_SCHEMA: AppSchema = {
     { name: "Vite", description: "Next Generation Frontend Tooling", status: "completed", priority: "high" }
   ]
 };
+// --- Python + React Starter Definitions ---
+const PYTHON_REACT_FILES: Record<string, FileSystemItem> = {
+  'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
+  'readme': {
+    id: 'readme',
+    name: 'README.md',
+    type: 'file',
+    parentId: 'root',
+    content: `# Python + React Fullstack App
+This project is structured as a monorepo with a React frontend and a Python (FastAPI) backend.
+## Structure
+- \`frontend/\`: React application (Vite + TypeScript)
+- \`backend/\`: Python application (FastAPI)
+## Getting Started
+### Frontend
+\`\`\`bash
+cd frontend
+npm install
+npm run dev
+\`\`\`
+### Backend
+\`\`\`bash
+cd backend
+pip install -r requirements.txt
+uvicorn main:app --reload
+\`\`\`
+`
+  },
+  'frontend': { id: 'frontend', name: 'frontend', type: 'folder', parentId: 'root', isOpen: true },
+  'backend': { id: 'backend', name: 'backend', type: 'folder', parentId: 'root', isOpen: true },
+  // Frontend Files (Simplified React Starter)
+  'fe-package-json': {
+    id: 'fe-package-json',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'frontend',
+    content: JSON.stringify({
+      "name": "frontend",
+      "private": true,
+      "version": "0.0.0",
+      "type": "module",
+      "scripts": {
+        "dev": "vite",
+        "build": "tsc && vite build",
+        "preview": "vite preview"
+      },
+      "dependencies": {
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "lucide-react": "^0.344.0"
+      },
+      "devDependencies": {
+        "@vitejs/plugin-react": "^4.2.1",
+        "vite": "^5.2.0"
+      }
+    }, null, 2)
+  },
+  'fe-vite-config': {
+    id: 'fe-vite-config',
+    name: 'vite.config.ts',
+    type: 'file',
+    parentId: 'frontend',
+    content: `import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true
+      }
+    }
+  }
+})`
+  },
+  'fe-index-html': {
+    id: 'fe-index-html',
+    name: 'index.html',
+    type: 'file',
+    parentId: 'frontend',
+    content: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>React + Python</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>`
+  },
+  'fe-src': { id: 'fe-src', name: 'src', type: 'folder', parentId: 'frontend', isOpen: true },
+  'fe-main': {
+    id: 'fe-main',
+    name: 'main.tsx',
+    type: 'file',
+    parentId: 'fe-src',
+    content: `import React from 'react'
+import ReactDOM from 'react-dom/client'
+import App from './App.tsx'
+import './index.css'
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+)`
+  },
+  'fe-app': {
+    id: 'fe-app',
+    name: 'App.tsx',
+    type: 'file',
+    parentId: 'fe-src',
+    content: `import React, { useEffect, useState } from 'react';
+import { Server, Layout } from 'lucide-react';
+export default function App() {
+  const [message, setMessage] = useState('Loading...');
+  useEffect(() => {
+    // In a real app, this would hit the Python backend
+    // For preview, we'll simulate it or use the mock service
+    setTimeout(() => setMessage('Hello from FastAPI!'), 1000);
+  }, []);
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="max-w-md w-full bg-white rounded-xl shadow-lg overflow-hidden">
+        <div className="bg-slate-900 p-6 text-white text-center">
+          <h1 className="text-2xl font-bold">Python + React</h1>
+          <p className="text-slate-400 mt-2">Fullstack Architecture</p>
+        </div>
+        <div className="p-6 space-y-6">
+          <div className="flex items-center gap-4 p-4 bg-blue-50 rounded-lg border border-blue-100">
+            <div className="p-2 bg-blue-100 rounded-full text-blue-600">
+              <Layout className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-blue-900">Frontend</h3>
+              <p className="text-sm text-blue-700">React + Vite</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4 p-4 bg-amber-50 rounded-lg border border-amber-100">
+            <div className="p-2 bg-amber-100 rounded-full text-amber-600">
+              <Server className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-amber-900">Backend</h3>
+              <p className="text-sm text-amber-700">Python (FastAPI)</p>
+            </div>
+          </div>
+          <div className="text-center pt-4 border-t">
+            <p className="text-xs text-slate-500 uppercase tracking-wider mb-2">API Status</p>
+            <p className="font-mono text-sm bg-slate-100 py-2 px-4 rounded inline-block">
+              {message}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}`
+  },
+  'fe-css': {
+    id: 'fe-css',
+    name: 'index.css',
+    type: 'file',
+    parentId: 'fe-src',
+    content: `body { margin: 0; font-family: system-ui, sans-serif; }`
+  },
+  // Backend Files
+  'be-main': {
+    id: 'be-main',
+    name: 'main.py',
+    type: 'file',
+    parentId: 'backend',
+    content: `from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+app = FastAPI()
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+@app.get("/")
+def read_root():
+    return {"message": "Hello from FastAPI!"}
+@app.get("/api/health")
+def health_check():
+    return {"status": "healthy"}
+`
+  },
+  'be-reqs': {
+    id: 'be-reqs',
+    name: 'requirements.txt',
+    type: 'file',
+    parentId: 'backend',
+    content: `fastapi==0.109.0
+uvicorn==0.27.0
+sqlalchemy==2.0.25
+pydantic==2.6.0
+`
+  }
+};
+const PYTHON_REACT_SCHEMA: AppSchema = {
+  metadata: {
+    name: "Python Fullstack",
+    description: "React frontend with Python (FastAPI) backend",
+    version: "0.1.0"
+  },
+  pipelineStatus: 'complete',
+  techStack: {
+    frontend: {
+      framework: "React",
+      language: "TypeScript",
+      styling: "Tailwind CSS",
+      buildTool: "Vite",
+      uiLibrary: "None",
+      stateManagement: "Context"
+    },
+    backend: {
+      runtime: "Python",
+      framework: "FastAPI",
+      language: "Python",
+      type: "server",
+      apiType: "REST"
+    },
+    database: {
+      type: "SQLite",
+      orm: "SQLAlchemy",
+      provider: "Local"
+    },
+    infrastructure: {
+      provider: "Docker",
+      type: "Container",
+      deployment: "Manual"
+    }
+  },
+  targets: [
+    { name: 'web', framework: 'React', language: 'TypeScript' },
+    { name: 'api', framework: 'FastAPI', language: 'Python' }
+  ],
+  constraints: [],
+  navigation: {
+    routes: [
+      { path: "/", component: "App", label: "Home", exact: true }
+    ]
+  },
+  components: [
+    { name: "App", description: "Main dashboard component", path: "frontend/src/App.tsx" }
+  ],
+  backend: {
+    endpoints: [
+      { method: "GET", path: "/", description: "Root endpoint" },
+      { method: "GET", path: "/api/health", description: "Health check" }
+    ]
+  },
+  database: {
+    models: []
+  },
+  features: [
+    { name: "FastAPI", description: "High performance Python API", status: "completed", priority: "high" },
+    { name: "React Integration", description: "Proxy setup in Vite", status: "completed", priority: "high" }
+  ]
+};
 export const TEMPLATES: Record<string, ProjectTemplate> = {
   'react-starter': {
     id: 'react-starter',
@@ -1492,6 +1759,13 @@ export const TEMPLATES: Record<string, ProjectTemplate> = {
     description: 'Svelte 4 + Vite + TypeScript boilerplate',
     files: SVELTE_STARTER_FILES,
     schema: SVELTE_STARTER_SCHEMA
+  },
+  'python-react-starter': {
+    id: 'python-react-starter',
+    name: 'Python Fullstack',
+    description: 'React frontend + Python (FastAPI) backend',
+    files: PYTHON_REACT_FILES,
+    schema: PYTHON_REACT_SCHEMA
   }
 };
 export function getTemplate(templateId: string): ProjectTemplate | null {

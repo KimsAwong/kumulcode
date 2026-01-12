@@ -15,7 +15,8 @@ import {
   Zap,
   Layers,
   Code,
-  FileCode
+  FileCode,
+  Server
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,7 +47,7 @@ export function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter' | 'saas-starter' | 'monorepo-starter' | 'vue-starter' | 'svelte-starter'>('blank');
+  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter' | 'saas-starter' | 'monorepo-starter' | 'vue-starter' | 'svelte-starter' | 'python-react-starter'>('blank');
   // Rename state
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [sessionToRename, setSessionToRename] = useState<SessionInfo | null>(null);
@@ -98,6 +99,7 @@ export function HomePage() {
       if (selectedTemplate === 'monorepo-starter') defaultTitle = 'Monorepo Project';
       if (selectedTemplate === 'vue-starter') defaultTitle = 'Vue Starter Project';
       if (selectedTemplate === 'svelte-starter') defaultTitle = 'Svelte Starter Project';
+      if (selectedTemplate === 'python-react-starter') defaultTitle = 'Python Fullstack Project';
       // 1. Create the session
       const response = await chatService.createSession(
         prompt ? undefined : defaultTitle,
@@ -196,7 +198,7 @@ export function HomePage() {
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/20 via-background to-background pointer-events-none" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
           <div className="relative z-10 max-w-4xl mx-auto space-y-8 animate-fade-in">
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
@@ -208,7 +210,7 @@ export function HomePage() {
               <div className="w-px h-3 bg-indigo-500/30 mx-1" />
               <span className="text-xs opacity-80 hover:underline">Read our Manifesto</span>
             </motion.div>
-            <motion.h1
+            <motion.h1 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.1 }}
@@ -219,7 +221,7 @@ export function HomePage() {
                 Ambition
               </span>
             </motion.h1>
-            <motion.p
+            <motion.p 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.6, delay: 0.2 }}
@@ -228,7 +230,7 @@ export function HomePage() {
               KumulCode is the visionary AI architect that transforms your intent into production-ready, full-stack applications.
             </motion.p>
             {/* Template Selection */}
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.25 }}
@@ -271,35 +273,18 @@ export function HomePage() {
               <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
-                  selectedTemplate === 'vue-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
+                  selectedTemplate === 'python-react-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
                 )}
-                onClick={() => setSelectedTemplate('vue-starter')}
+                onClick={() => setSelectedTemplate('python-react-starter')}
               >
                 <div className="flex items-center gap-3 mb-3">
-                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'vue-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
-                    <Code className="w-5 h-5" />
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'python-react-starter' ? "bg-amber-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
+                    <Server className="w-5 h-5" />
                   </div>
-                  <span className="font-semibold">Vue Framework</span>
+                  <span className="font-semibold">Python Fullstack</span>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  The progressive JavaScript framework. Includes Vite and TypeScript setup for scalable apps.
-                </p>
-              </div>
-              <div 
-                className={cn(
-                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
-                  selectedTemplate === 'svelte-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
-                )}
-                onClick={() => setSelectedTemplate('svelte-starter')}
-              >
-                <div className="flex items-center gap-3 mb-3">
-                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'svelte-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
-                    <FileCode className="w-5 h-5" />
-                  </div>
-                  <span className="font-semibold">Svelte Framework</span>
-                </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Cybernetically enhanced web apps. Write less code with Svelte 4 + Vite + TypeScript.
+                  React frontend with a Python (FastAPI) backend structure. Perfect for AI/ML apps.
                 </p>
               </div>
               <div 
@@ -336,8 +321,42 @@ export function HomePage() {
                   Unified workspace for Web (React), Mobile (Expo), and Desktop (Electron) sharing common UI.
                 </p>
               </div>
+              <div 
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
+                  selectedTemplate === 'vue-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
+                )}
+                onClick={() => setSelectedTemplate('vue-starter')}
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'vue-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
+                    <Code className="w-5 h-5" />
+                  </div>
+                  <span className="font-semibold">Vue Framework</span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  The progressive JavaScript framework. Includes Vite and TypeScript setup for scalable apps.
+                </p>
+              </div>
+              <div 
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
+                  selectedTemplate === 'svelte-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
+                )}
+                onClick={() => setSelectedTemplate('svelte-starter')}
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'svelte-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
+                    <FileCode className="w-5 h-5" />
+                  </div>
+                  <span className="font-semibold">Svelte Framework</span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Cybernetically enhanced web apps. Write less code with Svelte 4 + Vite + TypeScript.
+                </p>
+              </div>
             </motion.div>
-            <motion.form
+            <motion.form 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
@@ -345,7 +364,7 @@ export function HomePage() {
               className="max-w-xl mx-auto flex gap-2 mt-8 relative"
             >
               <div className="relative flex-1">
-                <Input
+                <Input 
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder={selectedTemplate === 'blank' ? "Describe your vision..." : "Add specific requirements (optional)..."}
@@ -362,7 +381,7 @@ export function HomePage() {
                 {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Build <ArrowRight className="ml-2 w-5 h-5" /></>}
               </Button>
             </motion.form>
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5 }}

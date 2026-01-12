@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import {
   Database, Layout, Server, Box, Activity, Code, Cloud, Cpu, RefreshCw,
   CheckCircle2, Circle, ArrowRight, RotateCcw, Globe, Smartphone, Monitor,
-  Shield, AlertTriangle, Lock, Key, Plus, Trash2, Save, Loader2
+  Shield, AlertTriangle, Lock, Key, Plus, Trash2, Save, Loader2, Brain, FileText
 } from 'lucide-react';
 import type { AppSchema, TechStack, PlatformTarget, ProjectConstraint } from '../../../worker/types';
 import { cn, formatTechStack } from '@/lib/utils';
@@ -67,7 +67,7 @@ export function SchemaViewer({ schema, onRefactor }: SchemaViewerProps) {
     if (!onRefactor || !pendingStack) return;
     const formattedStack = formatTechStack(pendingStack);
     const prompt = `⚠️ ARCHITECTURAL REFACTOR REQUEST ⚠️
-I have updated the Technology Stack in the blueprint. 
+I have updated the Technology Stack in the blueprint.
 Please analyze the new requirements and regenerate the codebase to match.
 NEW TECH STACK:
 ${formattedStack}
@@ -147,6 +147,27 @@ INSTRUCTIONS:
     }
   };
   const currentStep = getPipelineStep();
+  // --- Schema Intelligence Helper ---
+  const getSchemaExplanation = (s: AppSchema) => {
+    const targetNames = s.targets?.map(t => t.name).join(', ') || 'None';
+    const constraintCount = s.constraints?.length || 0;
+    const errorConstraints = s.constraints?.filter(c => c.severity === 'error').length || 0;
+    return `The AI Architect is currently configured to target [${targetNames}]. It is enforcing ${constraintCount} architectural constraints (${errorConstraints} strict). The technology stack is locked to ${s.techStack.frontend.framework} (Frontend) and ${s.techStack.backend.runtime} (Backend).`;
+  };
+  const getSystemPromptPreview = (s: AppSchema) => {
+    const constraintsText = s.constraints?.map(c => `- [${c.severity.toUpperCase()}] ${c.description}`).join('\n') || 'None';
+    return `CONTEXT INJECTION:
+Target Platforms: ${JSON.stringify(s.targets.map(t => t.name))}
+ACTIVE CONSTRAINTS:
+${constraintsText}
+TECH STACK ENFORCEMENT:
+- Frontend: ${s.techStack.frontend.framework}
+- Backend: ${s.techStack.backend.runtime}
+- Database: ${s.techStack.database.type}
+DIRECTIVE:
+You must generate code that strictly adheres to the above constraints.
+Do not use libraries outside of the specified stack unless necessary.`;
+  };
   return (
     <div className="h-full flex flex-col bg-background">
       {/* Pipeline Status Bar */}
@@ -411,7 +432,7 @@ INSTRUCTIONS:
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
                       <Select 
-                        value={pendingStack.frontend.framework} 
+                        value={pendingStack.frontend.framework}
                         onValueChange={(v) => handleStackChange('frontend', 'framework', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -428,7 +449,7 @@ INSTRUCTIONS:
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Styling</label>
                       <Select 
-                        value={pendingStack.frontend.styling} 
+                        value={pendingStack.frontend.styling}
                         onValueChange={(v) => handleStackChange('frontend', 'styling', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -452,7 +473,7 @@ INSTRUCTIONS:
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Runtime</label>
                       <Select 
-                        value={pendingStack.backend.runtime} 
+                        value={pendingStack.backend.runtime}
                         onValueChange={(v) => handleStackChange('backend', 'runtime', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -468,7 +489,7 @@ INSTRUCTIONS:
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
                       <Select 
-                        value={pendingStack.backend.framework} 
+                        value={pendingStack.backend.framework}
                         onValueChange={(v) => handleStackChange('backend', 'framework', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -492,7 +513,7 @@ INSTRUCTIONS:
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Type</label>
                       <Select 
-                        value={pendingStack.database.type} 
+                        value={pendingStack.database.type}
                         onValueChange={(v) => handleStackChange('database', 'type', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -508,7 +529,7 @@ INSTRUCTIONS:
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">ORM</label>
                       <Select 
-                        value={pendingStack.database.orm} 
+                        value={pendingStack.database.orm}
                         onValueChange={(v) => handleStackChange('database', 'orm', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -532,7 +553,7 @@ INSTRUCTIONS:
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Provider</label>
                       <Select 
-                        value={pendingStack.infrastructure.provider} 
+                        value={pendingStack.infrastructure.provider}
                         onValueChange={(v) => handleStackChange('infrastructure', 'provider', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -690,6 +711,42 @@ INSTRUCTIONS:
                 >
                   {JSON.stringify(schema, null, 2)}
                 </SyntaxHighlighter>
+              </div>
+            </CardContent>
+          </Card>
+          {/* Schema Intelligence */}
+          <Card className="border-indigo-500/30 bg-indigo-500/5">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <Brain className="w-5 h-5 text-indigo-500" />
+                <CardTitle className="text-base">Schema Intelligence</CardTitle>
+              </div>
+              <CardDescription>How this blueprint drives the AI Architect</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-blue-500" />
+                  Generation Strategy
+                </h4>
+                <p className="text-sm text-muted-foreground bg-background/50 p-3 rounded-md border">
+                  {getSchemaExplanation(schema)}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-orange-500" />
+                  System Prompt Preview
+                </h4>
+                <div className="rounded-md overflow-hidden border">
+                  <SyntaxHighlighter 
+                    language="markdown" 
+                    style={vscDarkPlus}
+                    customStyle={{ margin: 0, padding: '1rem', fontSize: '0.8rem' }}
+                  >
+                    {getSystemPromptPreview(schema)}
+                  </SyntaxHighlighter>
+                </div>
               </div>
             </CardContent>
           </Card>
