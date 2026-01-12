@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box, Pencil, Square, LayoutTemplate, Shield } from 'lucide-react';
+import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box, Pencil, Square, LayoutTemplate, Shield, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { BrandManifesto } from '@/components/BrandManifesto';
 export function HomePage() {
   const navigate = useNavigate();
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
@@ -40,6 +41,8 @@ export function HomePage() {
   const [sessionToRename, setSessionToRename] = useState<SessionInfo | null>(null);
   const [newTitle, setNewTitle] = useState('');
   const [isRenaming, setIsRenaming] = useState(false);
+  // Manifesto state
+  const [isManifestoOpen, setIsManifestoOpen] = useState(false);
   useEffect(() => {
     loadSessions();
   }, []);
@@ -131,7 +134,7 @@ export function HomePage() {
     }
   };
   const getProjectColor = (index: number) => {
-    const colors = ['bg-blue-500', 'bg-purple-500', 'bg-green-500', 'bg-orange-500', 'bg-pink-500'];
+    const colors = ['bg-indigo-500', 'bg-purple-500', 'bg-violet-500', 'bg-fuchsia-500', 'bg-pink-500'];
     return colors[index % colors.length];
   };
   const container = {
@@ -154,119 +157,145 @@ export function HomePage() {
           <ThemeToggle className="relative" />
         </div>
         {/* Hero Section */}
-        <div className="relative py-16 md:py-24 px-4 text-center">
-          <div className="absolute inset-0 bg-gradient-mesh opacity-10 pointer-events-none" />
-          <div className="relative z-10 max-w-3xl mx-auto space-y-8 animate-fade-in">
-            <motion.div 
+        <div className="relative py-20 md:py-32 px-4 text-center overflow-hidden">
+          {/* Background Elements */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/20 via-background to-background pointer-events-none" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
+          <div className="relative z-10 max-w-4xl mx-auto space-y-8 animate-fade-in">
+            <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/50 border border-accent text-sm font-medium text-muted-foreground mb-4"
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-sm font-medium text-indigo-400 mb-4 cursor-pointer hover:bg-indigo-500/20 transition-colors"
+              onClick={() => setIsManifestoOpen(true)}
             >
-              <Sparkles className="w-4 h-4 text-blue-500" />
-              <span>AI-Powered App Architect</span>
+              <Sparkles className="w-4 h-4" />
+              <span>Introducing Demiurge</span>
+              <div className="w-px h-3 bg-indigo-500/30 mx-1" />
+              <span className="text-xs opacity-80 hover:underline">Read our Manifesto</span>
             </motion.div>
-            <motion.h1 
+            <motion.h1
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.1 }}
-              className="text-5xl md:text-7xl font-display font-bold tracking-tight text-balance"
+              className="text-6xl md:text-8xl font-display font-bold tracking-tight text-balance leading-[0.9]"
             >
-              Build your next idea <br />
-              <span className="text-gradient">in seconds</span>
+              Architect Your <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">
+                Ambition
+              </span>
             </motion.h1>
-            <motion.p 
+            <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="text-xl text-muted-foreground max-w-2xl mx-auto text-pretty"
+              className="text-xl md:text-2xl text-muted-foreground max-w-2xl mx-auto text-pretty font-light"
             >
-              Describe your application in plain English, and Aether will architect, build, and deploy it for you.
+              Demiurge is the visionary AI architect that transforms your intent into production-ready, full-stack applications.
             </motion.p>
             {/* Template Selection */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.25 }}
-              className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto mt-8"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto mt-12"
             >
               <div 
                 className={cn(
-                  "cursor-pointer rounded-xl border-2 p-4 transition-all hover:border-blue-500/50 hover:bg-accent/50 text-left",
-                  selectedTemplate === 'blank' ? "border-blue-500 bg-blue-500/5" : "border-muted bg-background"
+                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
+                  selectedTemplate === 'blank' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
                 )}
                 onClick={() => setSelectedTemplate('blank')}
               >
-                <div className="flex items-center gap-3 mb-2">
-                  <div className={cn("p-2 rounded-lg", selectedTemplate === 'blank' ? "bg-blue-500 text-white" : "bg-muted text-muted-foreground")}>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'blank' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
                     <Square className="w-5 h-5" />
                   </div>
                   <span className="font-semibold">Blank Canvas</span>
                 </div>
-                <p className="text-xs text-muted-foreground">Start from scratch. Best for custom prompts.</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Pure creation. Start with an empty void and let Demiurge architect your vision from first principles.
+                </p>
               </div>
               <div 
                 className={cn(
-                  "cursor-pointer rounded-xl border-2 p-4 transition-all hover:border-blue-500/50 hover:bg-accent/50 text-left",
-                  selectedTemplate === 'react-starter' ? "border-blue-500 bg-blue-500/5" : "border-muted bg-background"
+                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
+                  selectedTemplate === 'react-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
                 )}
                 onClick={() => setSelectedTemplate('react-starter')}
               >
-                <div className="flex items-center gap-3 mb-2">
-                  <div className={cn("p-2 rounded-lg", selectedTemplate === 'react-starter' ? "bg-blue-500 text-white" : "bg-muted text-muted-foreground")}>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'react-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
                     <LayoutTemplate className="w-5 h-5" />
                   </div>
-                  <span className="font-semibold">React Starter</span>
+                  <span className="font-semibold">Frontend Foundation</span>
                 </div>
-                <p className="text-xs text-muted-foreground">Pre-configured with Vite, Tailwind & Shadcn.</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  A modern React + Vite + Tailwind structure. Perfect for rapid UI prototyping and visual experiments.
+                </p>
               </div>
               <div 
                 className={cn(
-                  "cursor-pointer rounded-xl border-2 p-4 transition-all hover:border-blue-500/50 hover:bg-accent/50 text-left",
-                  selectedTemplate === 'saas-starter' ? "border-blue-500 bg-blue-500/5" : "border-muted bg-background"
+                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
+                  selectedTemplate === 'saas-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
                 )}
                 onClick={() => setSelectedTemplate('saas-starter')}
               >
-                <div className="flex items-center gap-3 mb-2">
-                  <div className={cn("p-2 rounded-lg", selectedTemplate === 'saas-starter' ? "bg-blue-500 text-white" : "bg-muted text-muted-foreground")}>
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'saas-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
                     <Shield className="w-5 h-5" />
                   </div>
-                  <span className="font-semibold">SaaS Starter</span>
+                  <span className="font-semibold">SaaS Architecture</span>
                 </div>
-                <p className="text-xs text-muted-foreground">Auth, Database & API patterns pre-configured.</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Enterprise-grade foundation with Auth, Database patterns, and API layers pre-configured.
+                </p>
               </div>
             </motion.div>
-            <motion.form 
+            <motion.form
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
               onSubmit={handleCreateProject}
-              className="max-w-lg mx-auto flex gap-2 mt-6"
+              className="max-w-xl mx-auto flex gap-2 mt-8 relative"
             >
-              <Input 
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder={selectedTemplate === 'blank' ? "What do you want to build?" : "Describe your app (optional)..."}
-                className="h-12 text-lg px-4 bg-background/50 backdrop-blur border-muted-foreground/20 focus-visible:ring-blue-500 shadow-sm"
-                disabled={isCreating}
-              />
+              <div className="relative flex-1">
+                <Input
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder={selectedTemplate === 'blank' ? "Describe your vision..." : "Add specific requirements (optional)..."}
+                  className="h-14 text-lg px-6 bg-background/80 backdrop-blur-xl border-indigo-500/20 focus-visible:ring-indigo-500 shadow-xl rounded-2xl pr-4"
+                  disabled={isCreating}
+                />
+              </div>
               <Button 
                 type="submit" 
                 size="lg"
-                className="h-12 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium min-w-[120px] shadow-lg shadow-blue-500/20 transition-all hover:scale-105"
+                className="h-14 px-8 bg-indigo-600 hover:bg-indigo-700 text-white font-medium min-w-[140px] shadow-lg shadow-indigo-500/25 transition-all hover:scale-105 rounded-2xl"
                 disabled={isCreating}
               >
-                {isCreating ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Create <ArrowRight className="ml-2 w-4 h-4" /></>}
+                {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Build <ArrowRight className="ml-2 w-5 h-5" /></>}
               </Button>
             </motion.form>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+              className="flex justify-center gap-6 text-sm text-muted-foreground pt-4"
+            >
+              <button onClick={() => setIsManifestoOpen(true)} className="hover:text-indigo-400 transition-colors flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4" />
+                Our Philosophy
+              </button>
+            </motion.div>
           </div>
         </div>
         {/* Projects Grid */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl font-semibold flex items-center gap-2">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
+          <div className="flex items-center justify-between mb-8 border-b pb-4">
+            <h2 className="text-2xl font-semibold flex items-center gap-2 font-display">
               <Clock className="w-5 h-5 text-muted-foreground" />
-              Recent Projects
+              Your Portfolio
             </h2>
           </div>
           {isLoading ? (
@@ -283,14 +312,14 @@ export function HomePage() {
               {/* New Project Card */}
               <motion.div variants={item}>
                 <Card 
-                  className="group relative border-dashed border-2 hover:border-blue-500/50 hover:bg-accent/50 transition-all cursor-pointer flex flex-col items-center justify-center min-h-[200px] h-full"
+                  className="group relative border-dashed border-2 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all cursor-pointer flex flex-col items-center justify-center min-h-[220px] h-full bg-transparent"
                   onClick={handleCreateProject}
                 >
-                  <div className="w-12 h-12 rounded-full bg-accent group-hover:bg-blue-500/10 flex items-center justify-center mb-4 transition-colors duration-300">
-                    <Plus className="w-6 h-6 text-muted-foreground group-hover:text-blue-500 transition-colors duration-300" />
+                  <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 group-hover:bg-indigo-500/20 flex items-center justify-center mb-4 transition-colors duration-300">
+                    <Plus className="w-7 h-7 text-indigo-500 transition-colors duration-300" />
                   </div>
-                  <h3 className="font-medium text-lg">New Project</h3>
-                  <p className="text-sm text-muted-foreground mt-1">Start from scratch</p>
+                  <h3 className="font-medium text-lg">New Vision</h3>
+                  <p className="text-sm text-muted-foreground mt-1">Architect a new reality</p>
                 </Card>
               </motion.div>
               {/* Existing Projects */}
@@ -298,17 +327,18 @@ export function HomePage() {
                 {sessions.map((session, index) => (
                   <motion.div key={session.id} variants={item} layout>
                     <Card 
-                      className="group hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer border-muted/40 bg-card/50 backdrop-blur-sm h-full flex flex-col"
+                      className="group hover:shadow-2xl hover:shadow-indigo-500/10 hover:-translate-y-1 transition-all duration-300 cursor-pointer border-muted/40 bg-card/50 backdrop-blur-sm h-full flex flex-col overflow-hidden"
                       onClick={() => navigate(`/workspace/${session.id}`)}
                     >
-                      <CardHeader className="pb-3">
+                      <div className={`h-2 w-full ${getProjectColor(index)} opacity-80`} />
+                      <CardHeader className="pb-3 pt-5">
                         <div className="flex justify-between items-start">
-                          <div className={`w-10 h-10 rounded-lg ${getProjectColor(index)} flex items-center justify-center text-white shadow-lg shadow-black/5`}>
+                          <div className={`w-10 h-10 rounded-xl ${getProjectColor(index)} bg-opacity-10 flex items-center justify-center text-white shadow-inner`}>
                             <Layout className="w-5 h-5" />
                           </div>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                              <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity hover:bg-indigo-500/10 hover:text-indigo-500">
                                 <MoreHorizontal className="w-4 h-4" />
                               </Button>
                             </DropdownMenuTrigger>
@@ -328,15 +358,15 @@ export function HomePage() {
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
-                        <CardTitle className="mt-4 text-xl truncate">{session.title}</CardTitle>
+                        <CardTitle className="mt-4 text-xl truncate font-display tracking-tight">{session.title}</CardTitle>
                         <CardDescription className="line-clamp-2 mt-2">
                           Created {new Date(session.createdAt).toLocaleDateString()}
                         </CardDescription>
                       </CardHeader>
-                      <CardFooter className="pt-4 mt-auto border-t border-muted/20 text-xs text-muted-foreground flex justify-between items-center">
+                      <CardFooter className="pt-4 mt-auto border-t border-muted/20 text-xs text-muted-foreground flex justify-between items-center bg-muted/5">
                         <span>Active {formatDistanceToNow(session.lastActive)} ago</span>
-                        <span className="opacity-0 group-hover:opacity-100 transition-opacity text-blue-500 font-medium flex items-center gap-1">
-                          Open <ArrowRight className="w-3 h-3" />
+                        <span className="opacity-0 group-hover:opacity-100 transition-opacity text-indigo-500 font-medium flex items-center gap-1">
+                          Enter Workspace <ArrowRight className="w-3 h-3" />
                         </span>
                       </CardFooter>
                     </Card>
@@ -344,14 +374,14 @@ export function HomePage() {
                 ))}
               </AnimatePresence>
               {sessions.length === 0 && !isLoading && (
-                <motion.div variants={item} className="col-span-1 md:col-span-2 lg:col-span-2 flex items-center justify-center p-8 border rounded-xl bg-muted/10 border-dashed">
-                  <div className="text-center space-y-3">
-                    <div className="w-12 h-12 bg-muted rounded-full flex items-center justify-center mx-auto">
-                      <Box className="w-6 h-6 text-muted-foreground" />
+                <motion.div variants={item} className="col-span-1 md:col-span-2 lg:col-span-2 flex items-center justify-center p-12 border rounded-xl bg-muted/5 border-dashed">
+                  <div className="text-center space-y-4">
+                    <div className="w-16 h-16 bg-muted/20 rounded-full flex items-center justify-center mx-auto">
+                      <Box className="w-8 h-8 text-muted-foreground/50" />
                     </div>
-                    <h3 className="font-medium">No projects yet</h3>
+                    <h3 className="font-medium text-lg">No visions realized yet</h3>
                     <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-                      Create your first project to start building with AI.
+                      The canvas is blank. Create your first project to start building with Demiurge.
                     </p>
                   </div>
                 </motion.div>
@@ -386,7 +416,7 @@ export function HomePage() {
               <Button type="button" variant="outline" onClick={() => setIsRenameOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isRenaming || !newTitle.trim()}>
+              <Button type="submit" disabled={isRenaming || !newTitle.trim()} className="bg-indigo-600 hover:bg-indigo-700">
                 {isRenaming && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Save Changes
               </Button>
@@ -394,6 +424,8 @@ export function HomePage() {
           </form>
         </DialogContent>
       </Dialog>
+      {/* Brand Manifesto Dialog */}
+      <BrandManifesto open={isManifestoOpen} onOpenChange={setIsManifestoOpen} />
     </AppLayout>
   );
 }

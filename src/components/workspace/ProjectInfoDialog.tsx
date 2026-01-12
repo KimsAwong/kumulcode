@@ -45,7 +45,7 @@ export function ProjectInfoDialog({
       size: formatSize(totalSize)
     };
   }, [files]);
-  const mockShareUrl = `https://aether.app/p/${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Math.floor(Math.random() * 10000)}`;
+  const mockShareUrl = `https://demiurge.app/p/${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Math.floor(Math.random() * 10000)}`;
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(mockShareUrl);
     setIsCopied(true);

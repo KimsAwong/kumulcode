@@ -20,7 +20,7 @@ export function BrandManifesto({ open, onOpenChange }: BrandManifestoProps) {
         <DialogHeader className="px-6 pt-8 pb-4 space-y-4">
           <div className="flex items-center gap-2 text-indigo-500 mb-2">
             <Sparkles className="w-5 h-5" />
-            <span className="text-xs font-bold tracking-widest uppercase">The KumulCode Philosophy</span>
+            <span className="text-xs font-bold tracking-widest uppercase">The Demiurge Philosophy</span>
           </div>
           <DialogTitle className="text-3xl md:text-4xl font-display font-bold tracking-tight">
             Code is the clay. <br />
@@ -41,7 +41,7 @@ export function BrandManifesto({ open, onOpenChange }: BrandManifestoProps) {
                 The Vision
               </h3>
               <p className="text-muted-foreground leading-relaxed">
-                KumulCode is not a code generator; it is a <strong>Visionary Architect</strong>. While other tools focus on completing tickets, KumulCode focuses on realizing intent. We empower the next generation of builders to move from "idea" to "reality" without getting lost in the implementation details.
+                Demiurge is not a code generator; it is a <strong>Visionary Architect</strong>. While other tools focus on completing tickets, Demiurge focuses on realizing intent. We empower the next generation of builders to move from "idea" to "reality" without getting lost in the implementation details.
               </p>
             </section>
             {/* Section 2: The Difference */}
@@ -54,13 +54,13 @@ export function BrandManifesto({ open, onOpenChange }: BrandManifestoProps) {
                 <div className="p-4 rounded-xl bg-muted/30 border border-muted">
                   <h4 className="font-medium mb-2 text-foreground">Beyond UI Generators</h4>
                   <p className="text-sm text-muted-foreground">
-                    Unlike tools that only paint pretty pixels (Lovable), KumulCode understands the <strong>full stack</strong>. We architect databases, authentication flows, and API layers just as fluently as we design buttons.
+                    Unlike tools that only paint pretty pixels (Lovable), Demiurge understands the <strong>full stack</strong>. We architect databases, authentication flows, and API layers just as fluently as we design buttons.
                   </p>
                 </div>
                 <div className="p-4 rounded-xl bg-muted/30 border border-muted">
                   <h4 className="font-medium mb-2 text-foreground">Beyond Backend Builders</h4>
                   <p className="text-sm text-muted-foreground">
-                    Unlike pure backend platforms (Base44), KumulCode is <strong>experience-first</strong>. We believe a powerful backend is useless without a stunning, intuitive interface to control it.
+                    Unlike pure backend platforms (Base44), Demiurge is <strong>experience-first</strong>. We believe a powerful backend is useless without a stunning, intuitive interface to control it.
                   </p>
                 </div>
               </div>
@@ -72,7 +72,7 @@ export function BrandManifesto({ open, onOpenChange }: BrandManifestoProps) {
                 State-Aware Architecture
               </h3>
               <p className="text-muted-foreground leading-relaxed">
-                Our core differentiator is <strong>Context Persistence</strong>. KumulCode doesn't just fire-and-forget code. It maintains a living mental model of your entire project structure, file dependencies, and architectural decisions. This allows for true iteration—refactoring, expanding, and polishing your application over time, just like a senior engineer would.
+                Our core differentiator is <strong>Context Persistence</strong>. Demiurge doesn't just fire-and-forget code. It maintains a living mental model of your entire project structure, file dependencies, and architectural decisions. This allows for true iteration—refactoring, expanding, and polishing your application over time, just like a senior engineer would.
               </p>
             </section>
             <div className="pt-6 border-t">
