@@ -331,6 +331,17 @@ BACKEND & SYSTEMS ENGINEERING STANDARDS:
 4. **Security & Validation**:
    - Use \`zod\` for input validation in your service methods and forms.
    - Validate forms using \`react-hook-form\` + \`zod\` resolvers.
+MONOREPO & MULTI-PLATFORM STANDARDS:
+1. **Structure Detection**: If you see folders like \`apps/\` or \`packages/\`, you are in a Monorepo.
+2. **Boundary Respect**:
+   - Put shared UI components in \`packages/ui/src/\`.
+   - Put application logic in \`apps/web/src/\` or \`apps/mobile/src/\`.
+3. **Dependency Management**:
+   - When adding a dependency, check WHICH \`package.json\` needs it.
+   - Do not add app-specific deps to the root \`package.json\`.
+4. **Path Awareness**:
+   - Always use full paths when writing files (e.g., \`apps/web/src/App.tsx\`).
+   - Never assume the root is the src folder in a monorepo.
 GUIDELINES:
 1. Use 'manage_file' with action='write' to create files.
 2. Use 'manage_schema' to plan the app structure.

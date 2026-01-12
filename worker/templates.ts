@@ -560,7 +560,7 @@ function Dashboard() {
             <UserIcon className="w-4 h-4" />
             {user?.name}
           </div>
-          <button 
+          <button
             onClick={() => signOut()}
             className="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
           >
@@ -694,6 +694,139 @@ const SAAS_STARTER_SCHEMA: AppSchema = {
     { name: "TypeScript", description: "Strict typing for all models", status: "completed", priority: "high" }
   ]
 };
+// --- Monorepo Starter Definitions ---
+const MONOREPO_STARTER_FILES: Record<string, FileSystemItem> = {
+  'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
+  'package-json': {
+    id: 'package-json',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'root',
+    content: JSON.stringify({
+      "name": "aether-monorepo",
+      "private": true,
+      "workspaces": [
+        "apps/*",
+        "packages/*"
+      ],
+      "scripts": {
+        "build": "turbo run build",
+        "dev": "turbo run dev",
+        "lint": "turbo run lint"
+      },
+      "devDependencies": {
+        "turbo": "latest"
+      }
+    }, null, 2)
+  },
+  'apps': { id: 'apps', name: 'apps', type: 'folder', parentId: 'root', isOpen: true },
+  'packages': { id: 'packages', name: 'packages', type: 'folder', parentId: 'root', isOpen: true },
+  // apps/web
+  'apps-web': { id: 'apps-web', name: 'web', type: 'folder', parentId: 'apps', isOpen: true },
+  'apps-web-pkg': {
+    id: 'apps-web-pkg',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'apps-web',
+    content: JSON.stringify({
+      "name": "web",
+      "version": "0.0.0",
+      "private": true,
+      "scripts": {
+        "dev": "vite",
+        "build": "tsc && vite build"
+      },
+      "dependencies": {
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "ui": "*"
+      },
+      "devDependencies": {
+        "vite": "^5.2.0"
+      }
+    }, null, 2)
+  },
+  'apps-web-src': { id: 'apps-web-src', name: 'src', type: 'folder', parentId: 'apps-web', isOpen: true },
+  'apps-web-app': {
+    id: 'apps-web-app',
+    name: 'App.tsx',
+    type: 'file',
+    parentId: 'apps-web-src',
+    content: `import React from 'react';
+import { Button } from 'ui';
+export default function App() {
+  return (
+    <div className="p-4">
+      <h1>Web App</h1>
+      <Button onClick={() => alert('Clicked!')}>Shared Button</Button>
+    </div>
+  );
+}`
+  },
+  // packages/ui
+  'packages-ui': { id: 'packages-ui', name: 'ui', type: 'folder', parentId: 'packages', isOpen: true },
+  'packages-ui-pkg': {
+    id: 'packages-ui-pkg',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'packages-ui',
+    content: JSON.stringify({
+      "name": "ui",
+      "version": "0.0.0",
+      "main": "./index.tsx",
+      "types": "./index.tsx",
+      "dependencies": {
+        "react": "^18.3.1"
+      }
+    }, null, 2)
+  },
+  'packages-ui-index': {
+    id: 'packages-ui-index',
+    name: 'index.tsx',
+    type: 'file',
+    parentId: 'packages-ui',
+    content: `import React from 'react';
+export * from './Button';`
+  },
+  'packages-ui-button': {
+    id: 'packages-ui-button',
+    name: 'Button.tsx',
+    type: 'file',
+    parentId: 'packages-ui',
+    content: `import React from 'react';
+export const Button = ({ children, onClick }: { children: React.ReactNode, onClick?: () => void }) => {
+  return (
+    <button 
+      onClick={onClick}
+      style={{ padding: '8px 16px', background: 'blue', color: 'white', borderRadius: '4px' }}
+    >
+      {children}
+    </button>
+  );
+};`
+  }
+};
+const MONOREPO_STARTER_SCHEMA: AppSchema = {
+  metadata: {
+    name: "Monorepo Starter",
+    description: "Multi-package workspace with shared UI library",
+    version: "0.1.0"
+  },
+  navigation: {
+    routes: []
+  },
+  components: [],
+  backend: {
+    endpoints: []
+  },
+  database: {
+    models: []
+  },
+  features: [
+    { name: "Workspaces", description: "Yarn/NPM/Bun workspaces configuration", status: "completed", priority: "high" },
+    { name: "Shared UI", description: "Isolated UI component package", status: "completed", priority: "high" }
+  ]
+};
 export const TEMPLATES: Record<string, ProjectTemplate> = {
   'react-starter': {
     id: 'react-starter',
@@ -708,6 +841,13 @@ export const TEMPLATES: Record<string, ProjectTemplate> = {
     description: 'Auth, Database & API patterns pre-configured',
     files: SAAS_STARTER_FILES,
     schema: SAAS_STARTER_SCHEMA
+  },
+  'monorepo-starter': {
+    id: 'monorepo-starter',
+    name: 'Monorepo Starter',
+    description: 'Multi-package workspace with shared UI library',
+    files: MONOREPO_STARTER_FILES,
+    schema: MONOREPO_STARTER_SCHEMA
   }
 };
 export function getTemplate(templateId: string): ProjectTemplate | null {
