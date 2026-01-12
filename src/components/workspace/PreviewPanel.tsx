@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Loader2, Save, Map, Copy, Check, GitCompare } from 'lucide-react';
+import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Loader2, Save, Map, Copy, Check, GitCompare, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileExplorer } from './FileExplorer';
 import { CodeEditor } from './CodeEditor';
@@ -83,15 +83,7 @@ export function PreviewPanel() {
   const originalCode = useMemo(() => {
     if (!selectedFile || !snapshots || snapshots.length === 0) return '';
     // Get the last snapshot (previous state)
-    // snapshots array has oldest first, newest last. 
-    // The current state is NOT in snapshots yet (it's pushed before processing).
-    // So the last element in snapshots is the state BEFORE the current AI action.
     const lastSnapshot = snapshots[snapshots.length - 1];
-    // Find the file in the snapshot by ID (if it existed)
-    // Note: IDs might persist, but if file was recreated, ID might change. 
-    // Ideally we match by path, but VFS uses IDs. 
-    // Let's try to match by ID first, then by name/path if possible.
-    // For simplicity in this phase, we match by ID.
     const originalFile = lastSnapshot.files[selectedFile.id];
     return originalFile?.content || '';
   }, [selectedFile, snapshots]);
@@ -112,6 +104,9 @@ export function PreviewPanel() {
     2000, // 2 seconds debounce
     [files]
   );
+  const handleOpenExternal = () => {
+    toast.info("Deploy your project to view it in a new window.");
+  };
   return (
     <div className="h-full flex flex-col bg-background">
       <Tabs defaultValue="preview" className="flex-1 flex flex-col h-full">
@@ -153,6 +148,15 @@ export function PreviewPanel() {
                 title="Toggle Console"
             >
                 <Terminal className="w-3.5 h-3.5" />
+            </Button>
+            <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 rounded-sm"
+                onClick={handleOpenExternal}
+                title="Open in New Window"
+            >
+                <ExternalLink className="w-3.5 h-3.5" />
             </Button>
             <div className="h-4 w-px bg-border mx-1" />
             <Button

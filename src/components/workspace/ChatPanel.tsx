@@ -1,161 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Paperclip, Mic, Wrench, ChevronDown, ChevronRight, Terminal, CheckCircle2, Loader2, Bug, Search, Layout, FileText, Eye, List, Pencil, Trash2, HelpCircle } from 'lucide-react';
+import { Send, Bot, User, Paperclip, Mic, Bug, Loader2, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { chatService, renderToolCall } from '@/lib/chat';
+import { chatService } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { useLogStore } from '@/lib/log-store';
-import type { Message, ToolCall, ClarificationArgs } from '../../../worker/types';
-// Helper component for tool calls
-function ToolCallItem({ toolCall }: { toolCall: ToolCall }) {
-  const isFileOp = toolCall.name === 'manage_file';
-  const isSchemaOp = toolCall.name === 'manage_schema';
-  const isSearchOp = toolCall.name === 'search_files';
-  const isClarification = toolCall.name === 'ask_clarification';
-  const args = toolCall.arguments as any;
-  // Determine styles based on operation
-  let icon = <Terminal className="w-3 h-3 opacity-50" />;
-  let headerClass = "bg-black/5 dark:bg-white/5 border-b border-black/5 dark:border-white/5";
-  let badgeClass = "bg-gray-500/20 text-gray-600 dark:text-gray-400";
-  let badgeText = "";
-  if (isFileOp) {
-    if (args.action === 'write') {
-      icon = <Pencil className="w-3 h-3 text-green-500" />;
-      headerClass = "bg-green-500/10 border-b border-green-500/10";
-      badgeClass = "bg-green-500/20 text-green-700 dark:text-green-400";
-      badgeText = "WRITE";
-    } else if (args.action === 'read') {
-      icon = <Eye className="w-3 h-3 text-blue-500" />;
-      headerClass = "bg-blue-500/10 border-b border-blue-500/10";
-      badgeClass = "bg-blue-500/20 text-blue-700 dark:text-blue-400";
-      badgeText = "READ";
-    } else if (args.action === 'delete') {
-      icon = <Trash2 className="w-3 h-3 text-red-500" />;
-      headerClass = "bg-red-500/10 border-b border-red-500/10";
-      badgeClass = "bg-red-500/20 text-red-700 dark:text-red-400";
-      badgeText = "DELETE";
-    } else if (args.action === 'list') {
-      icon = <List className="w-3 h-3 text-gray-500" />;
-      badgeText = "LIST";
-    }
-  } else if (isSchemaOp) {
-    icon = <Layout className="w-3 h-3 text-orange-500" />;
-    headerClass = "bg-orange-500/10 border-b border-orange-500/10";
-    badgeClass = "bg-orange-500/20 text-orange-700 dark:text-orange-400";
-    badgeText = args.action?.toUpperCase() || "SCHEMA";
-  } else if (isSearchOp) {
-    icon = <Search className="w-3 h-3 text-purple-500" />;
-    headerClass = "bg-purple-500/10 border-b border-purple-500/10";
-    badgeClass = "bg-purple-500/20 text-purple-700 dark:text-purple-400";
-    badgeText = "SEARCH";
-  } else if (isClarification) {
-    icon = <HelpCircle className="w-3 h-3 text-yellow-500" />;
-    headerClass = "bg-yellow-500/10 border-b border-yellow-500/10";
-    badgeClass = "bg-yellow-500/20 text-yellow-700 dark:text-yellow-400";
-    badgeText = "ASK";
-  }
-  return (
-    <div className="text-xs font-mono bg-black/5 dark:bg-black/30 rounded border border-black/5 dark:border-white/10 overflow-hidden my-1">
-      <div className={cn("flex items-center gap-2 px-2 py-1.5", headerClass)}>
-        {icon}
-        <span className="font-semibold opacity-70">{toolCall.name}</span>
-        {badgeText && (
-          <span className={cn("ml-auto px-1.5 py-0.5 rounded text-[10px] uppercase font-bold", badgeClass)}>
-            {badgeText}
-          </span>
-        )}
-      </div>
-      <div className="p-2 space-y-1 overflow-x-auto">
-        {isFileOp ? (
-          <>
-            <div className="flex gap-2">
-              <span className="opacity-50 select-none">$</span>
-              <span className="text-blue-600 dark:text-blue-400 font-medium">{args.path}</span>
-            </div>
-            {args.content && (
-              <div className="opacity-60 pl-4 border-l-2 border-white/10 mt-1 line-clamp-3 italic text-[10px]">
-                {args.content.slice(0, 100)}...
-              </div>
-            )}
-          </>
-        ) : isSearchOp ? (
-          <div className="flex gap-2">
-            <span className="opacity-50 select-none">Query:</span>
-            <span className="text-purple-600 dark:text-purple-400 font-medium">"{args.query}"</span>
-          </div>
-        ) : isClarification ? (
-          <div className="flex gap-2">
-            <span className="opacity-50 select-none">Q:</span>
-            <span className="text-yellow-600 dark:text-yellow-400 font-medium">"{args.question}"</span>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {Object.entries(args).map(([key, value]) => (
-              <div key={key} className="flex gap-2">
-                <span className="opacity-50 select-none">{key}:</span>
-                <span className="opacity-80 truncate max-w-[200px]">
-                  {typeof value === 'object' ? JSON.stringify(value) : String(value)}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-        {toolCall.result && (
-          <div className="mt-2 pt-2 border-t border-dashed border-white/10 text-green-600 dark:text-green-400 flex items-start gap-1.5">
-            <CheckCircle2 className="w-3 h-3 mt-0.5 shrink-0" />
-            <span className="opacity-90">{renderToolCall(toolCall)}</span>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-function ThinkingProcess({ toolCalls }: { toolCalls: ToolCall[] }) {
-  const [isOpen, setIsOpen] = useState(false);
-  if (!toolCalls || toolCalls.length === 0) return null;
-  // Filter out clarification calls from the summary count if desired, or keep them
-  // Generate summary
-  const fileOps = toolCalls.filter(t => t.name === 'manage_file');
-  const writes = fileOps.filter(t => (t.arguments as any).action === 'write').length;
-  const reads = fileOps.filter(t => (t.arguments as any).action === 'read').length;
-  const searches = toolCalls.filter(t => t.name === 'search_files').length;
-  const schemaOps = toolCalls.filter(t => t.name === 'manage_schema').length;
-  const clarifications = toolCalls.filter(t => t.name === 'ask_clarification').length;
-  const parts = [];
-  if (writes) parts.push(`Updated ${writes} file${writes > 1 ? 's' : ''}`);
-  if (reads) parts.push(`Read ${reads} file${reads > 1 ? 's' : ''}`);
-  if (searches) parts.push(`Searched ${searches} time${searches > 1 ? 's' : ''}`);
-  if (schemaOps) parts.push(`Updated schema`);
-  if (clarifications) parts.push(`Asked for clarification`);
-  const summary = parts.length > 0 ? parts.join(', ') : `Executed ${toolCalls.length} operation${toolCalls.length > 1 ? 's' : ''}`;
-  return (
-    <Collapsible open={isOpen} onOpenChange={setIsOpen} className="w-full my-2">
-      <CollapsibleTrigger asChild>
-        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground w-full justify-start gap-2 bg-muted/30 hover:bg-muted/50 border border-transparent hover:border-border transition-all">
-          {isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-          <div className="flex items-center gap-1.5">
-            <Wrench className="w-3.5 h-3.5" />
-            <span className="font-medium">Thinking Process</span>
-            <span className="opacity-50 mx-1">•</span>
-            <span className="font-normal opacity-70">{summary}</span>
-          </div>
-        </Button>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="space-y-2 pl-2 pr-1 py-2 animate-accordion-down">
-        {toolCalls.map((tool, idx) => (
-          <ToolCallItem key={tool.id || idx} toolCall={tool} />
-        ))}
-      </CollapsibleContent>
-    </Collapsible>
-  );
-}
+import { BuildProgress } from './BuildProgress';
+import type { Message, ClarificationArgs } from '../../../worker/types';
 interface ClarificationCardProps {
   args: ClarificationArgs;
   onAnswer: (answer: string) => void;
@@ -374,7 +231,7 @@ export function ChatPanel() {
                   )}>
                     {msg.content && <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>}
                     {msg.toolCalls && msg.toolCalls.length > 0 && (
-                      <ThinkingProcess toolCalls={msg.toolCalls} />
+                      <BuildProgress toolCalls={msg.toolCalls} />
                     )}
                     {/* Render Clarification Card if it's the last message and has the tool call */}
                     {msg === lastMessage && clarificationCall && (
@@ -434,7 +291,7 @@ export function ChatPanel() {
       </ScrollArea>
       <div className="p-4 bg-background border-t">
         <div className="max-w-3xl mx-auto relative">
-          <form onSubmit={handleSubmit} className="relative flex items-end gap-2 bg-muted/30 p-2 rounded-xl border focus-within:ring-1 focus-within:ring-ring focus-within:border-ring transition-all">
+          <form onSubmit={handleSubmit} className="relative flex items-end gap-2 bg-muted/30 p-2 rounded-xl border focus-within:ring-1 focus-within:ring-ring focus-within:border-ring transition-all shadow-sm">
             <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground hover:text-foreground shrink-0">
               <Paperclip className="w-4 h-4" />
             </Button>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, Settings } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -9,7 +9,7 @@ import { chatService } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { toast } from 'sonner';
 import { ProjectInfoDialog } from './ProjectInfoDialog';
-import { AISettingsDialog } from './AISettingsDialog';
+import { ProjectRulesSheet } from './ProjectRulesSheet';
 import { usePresence } from '@/lib/presence';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -21,10 +21,10 @@ interface WorkspaceHeaderProps {
   customInstructions?: string;
   onUpdateSettings?: (instructions: string) => Promise<void>;
 }
-export function WorkspaceHeader({ 
-  title, 
-  onRename, 
-  onDownload, 
+export function WorkspaceHeader({
+  title,
+  onRename,
+  onDownload,
   isSaving,
   customInstructions = '',
   onUpdateSettings
@@ -35,7 +35,7 @@ export function WorkspaceHeader({
   const [isRenaming, setIsRenaming] = useState(false);
   const [isUndoing, setIsUndoing] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isRulesOpen, setIsRulesOpen] = useState(false);
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
@@ -91,10 +91,10 @@ export function WorkspaceHeader({
       setIsUndoing(false);
     }
   };
-  const handleSaveSettings = async (instructions: string) => {
+  const handleSaveRules = async (instructions: string) => {
     if (onUpdateSettings) {
       await onUpdateSettings(instructions);
-      toast.success('AI instructions updated');
+      toast.success('Project rules updated');
     }
   };
   return (
@@ -180,11 +180,11 @@ export function WorkspaceHeader({
           variant="ghost"
           size="sm"
           className="h-8 gap-2 text-muted-foreground hover:text-foreground"
-          onClick={() => setIsSettingsOpen(true)}
-          title="AI Settings"
+          onClick={() => setIsRulesOpen(true)}
+          title="Project Rules"
         >
-          <Settings className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline text-xs">Settings</span>
+          <ScrollText className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline text-xs">Rules</span>
         </Button>
         <Button
           variant="ghost"
@@ -235,11 +235,11 @@ export function WorkspaceHeader({
         files={files}
         createdAt={Date.now()} // Fallback since we don't have exact date in header props
       />
-      <AISettingsDialog
-        open={isSettingsOpen}
-        onOpenChange={setIsSettingsOpen}
+      <ProjectRulesSheet
+        open={isRulesOpen}
+        onOpenChange={setIsRulesOpen}
         currentInstructions={customInstructions}
-        onSave={handleSaveSettings}
+        onSave={handleSaveRules}
       />
     </header>
   );
