@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save } from 'lucide-react';
+import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileExplorer } from './FileExplorer';
 import { CodeEditor } from './CodeEditor';
@@ -35,6 +35,20 @@ const RefreshButton = () => {
     >
       <RefreshCw className="w-3.5 h-3.5" />
     </Button>
+  );
+};
+// Build Status Overlay Component
+const PreviewStatus = () => {
+  const { sandpack } = useSandpack();
+  const isBuilding = sandpack.status === 'bundling' || sandpack.status === 'initial';
+  if (!isBuilding) return null;
+  return (
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm transition-all duration-300">
+      <div className="flex flex-col items-center gap-3 p-6 rounded-xl bg-card border shadow-xl animate-in fade-in zoom-in duration-300">
+        <Loader2 className="w-8 h-8 text-indigo-500 animate-spin" />
+        <div className="text-sm font-medium text-foreground">Building Application...</div>
+      </div>
+    </div>
   );
 };
 export function PreviewPanel() {
@@ -175,9 +189,9 @@ export function PreviewPanel() {
                   </Button>
                 </div>
                 {viewport !== 'desktop' && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className="h-7 w-7 rounded-sm"
                     onClick={toggleOrientation}
                     title="Rotate Device"
@@ -186,18 +200,18 @@ export function PreviewPanel() {
                   </Button>
                 )}
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
                   className={cn("h-7 w-7 rounded-sm", showConsole && "bg-accent text-accent-foreground")}
                   onClick={() => setShowConsole(!showConsole)}
                   title="Toggle Console"
                 >
                   <Terminal className="w-3.5 h-3.5" />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
                   className="h-7 w-7 rounded-sm"
                   onClick={handleOpenExternal}
                   title="Open in New Window"
@@ -205,8 +219,8 @@ export function PreviewPanel() {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Button>
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button
-                  size="sm"
+                <Button 
+                  size="sm" 
                   className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
                   onClick={() => setKey(k => k + 1)}
                 >
@@ -239,6 +253,7 @@ export function PreviewPanel() {
             >
               <LogCapture />
               <SandpackLayout className="flex-1 !rounded-none !border-0 flex flex-col overflow-hidden relative">
+                <PreviewStatus />
                 <div className={cn(
                   "flex-1 relative w-full h-full overflow-auto bg-zinc-900/50 flex items-center justify-center p-4",
                   viewport !== 'desktop' && "py-8"
@@ -255,7 +270,7 @@ export function PreviewPanel() {
                       viewport !== 'desktop' && "border-[8px] border-zinc-800 rounded-[2rem] ring-1 ring-white/10"
                     )}
                   >
-                    <SandpackPreview
+                    <SandpackPreview 
                       showNavigator={viewport === 'desktop'}
                       showOpenInCodeSandbox={false}
                       showRefreshButton={false} // We use our custom one
@@ -277,8 +292,8 @@ export function PreviewPanel() {
           ) : (
             <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
               <div className="text-center space-y-4 p-8">
-                <div className="w-20 h-20 mx-auto rounded-3xl bg-muted/10 flex items-center justify-center border border-dashed border-white/10">
-                  <Terminal className="w-10 h-10 opacity-50" />
+                <div className="w-20 h-20 mx-auto rounded-3xl bg-indigo-500/10 flex items-center justify-center border border-dashed border-indigo-500/20">
+                  <Terminal className="w-10 h-10 text-indigo-500 opacity-50" />
                 </div>
                 <div>
                   <h3 className="font-medium text-foreground text-lg">Ready to Build</h3>
@@ -300,8 +315,8 @@ export function PreviewPanel() {
             <ResizablePanel defaultSize={75}>
               <div className="h-full flex flex-col bg-[#1e1e1e]">
                 {selectedFile ? (
-                  <CodeEditor
-                    code={selectedFile.content || ''}
+                  <CodeEditor 
+                    code={selectedFile.content || ''} 
                     originalCode={originalCode}
                     language={selectedFile.name.endsWith('.css') ? 'css' : selectedFile.name.endsWith('.json') ? 'json' : 'typescript'}
                     filename={selectedFile.name}

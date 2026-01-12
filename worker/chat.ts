@@ -46,7 +46,7 @@ You are not just a coder; you are a Systems Architect. You must follow this pipe
    - **Verify**: Ensure imports match the chosen framework (e.g., don't import 'react' if stack is Vue).
 5. **STATE PERSISTENCE**:
    - You are working in a persistent environment.
-   - Always read existing files (`manage_file` action='read') before modifying them to preserve context.
+   - Always read existing files (\`manage_file\` action='read') before modifying them to preserve context.
 `;
 const ARCHITECTURAL_STANDARDS = `
 DYNAMIC ARCHITECTURAL STANDARDS (Based on Tech Stack):
