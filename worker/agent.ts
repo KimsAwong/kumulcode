@@ -4,6 +4,7 @@ import type { ChatState, FileSystemItem, AppSchema } from './types';
 import { ChatHandler } from './chat';
 import { API_RESPONSES } from './config';
 import { createMessage, createStreamResponse, createEncoder } from './utils';
+import { getTemplate } from './templates';
 /**
  * ChatAgent - Main agent class using Cloudflare Agents SDK
  */
@@ -77,6 +78,9 @@ export class ChatAgent extends Agent<Env, ChatState> {
       if (method === 'POST' && url.pathname === '/files') {
         return this.handleSyncFiles(await request.json());
       }
+      if (method === 'POST' && url.pathname === '/setup') {
+        return this.handleSetupSession(await request.json());
+      }
       return Response.json({
         success: false,
         error: API_RESPONSES.NOT_FOUND
@@ -119,7 +123,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
       }
       // Create working copies
       const workingFiles = JSON.parse(JSON.stringify(this.state.files));
-      // We pass the schema by value (copy) implicitly if we don't mutate it in place, 
+      // We pass the schema by value (copy) implicitly if we don't mutate it in place,
       // but tools might return a new schema object.
       const currentSchema = this.state.appSchema;
       if (stream) {
@@ -241,6 +245,37 @@ export class ChatAgent extends Agent<Env, ChatState> {
     this.setState({
       ...this.state,
       files: files
+    });
+    return Response.json({
+      success: true,
+      data: this.state
+    });
+  }
+  private handleSetupSession(body: { templateId: string }): Response {
+    const { templateId } = body;
+    if (!templateId) {
+      return Response.json({
+        success: false,
+        error: 'Template ID is required'
+      }, { status: 400 });
+    }
+    const template = getTemplate(templateId);
+    if (!template) {
+      return Response.json({
+        success: false,
+        error: 'Invalid template ID'
+      }, { status: 400 });
+    }
+    // Merge template files with existing files (or overwrite)
+    // We keep 'root' from existing if it exists, but template provides its own root usually
+    const newFiles = { ...this.state.files, ...template.files };
+    // Add a system message indicating template setup
+    const systemMsg = createMessage('system', `Project initialized with template: ${template.name}`);
+    this.setState({
+      ...this.state,
+      files: newFiles,
+      appSchema: template.schema,
+      messages: [...this.state.messages, systemMsg]
     });
     return Response.json({
       success: true,

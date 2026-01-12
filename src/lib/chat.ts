@@ -99,6 +99,22 @@ class ChatService {
       return { success: false, error: 'Failed to sync files' };
     }
   }
+  async setupSession(sessionId: string, templateId: string): Promise<ChatResponse> {
+    try {
+      const response = await fetch(`/api/chat/${sessionId}/setup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ templateId })
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Failed to setup session:', error);
+      return { success: false, error: 'Failed to setup session' };
+    }
+  }
   getSessionId(): string {
     return this.sessionId;
   }
@@ -203,7 +219,7 @@ export const generateSessionTitle = (firstUserMessage?: string): string => {
 };
 export const renderToolCall = (toolCall: ToolCall): string => {
   const result = toolCall.result as WeatherResult | MCPResult | ErrorResult | { content: string } | undefined;
-  if (!result) return `⚠️ ${toolCall.name}: No result`;
+  if (!result) return `��️ ${toolCall.name}: No result`;
   if ('error' in result) return `❌ ${toolCall.name}: ${result.error}`;
   if (toolCall.name === 'manage_file') {
     const args = toolCall.arguments as { action: string, path: string };
@@ -214,7 +230,7 @@ export const renderToolCall = (toolCall: ToolCall): string => {
   }
   if (toolCall.name === 'get_weather') {
     const weather = result as WeatherResult;
-    return `🌤️ Weather in ${weather.location}: ${weather.temperature}°C, ${weather.condition}`;
+    return `����️ Weather in ${weather.location}: ${weather.temperature}��C, ${weather.condition}`;
   }
   if ('content' in result) return `🔧 ${toolCall.name}: Executed`;
   return `🔧 ${toolCall.name}: Done`;

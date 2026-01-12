@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box, Pencil } from 'lucide-react';
+import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box, Pencil, Square, LayoutTemplate } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -27,12 +27,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 export function HomePage() {
   const navigate = useNavigate();
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [prompt, setPrompt] = useState('');
+  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter'>('blank');
   // Rename state
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [sessionToRename, setSessionToRename] = useState<SessionInfo | null>(null);
@@ -59,13 +61,20 @@ export function HomePage() {
     if (isCreating) return;
     setIsCreating(true);
     try {
+      // 1. Create the session
       const response = await chatService.createSession(
-        prompt ? undefined : 'New Project',
+        prompt ? undefined : (selectedTemplate === 'react-starter' ? 'React Starter Project' : 'New Project'),
         undefined,
         prompt
       );
       if (response.success && response.data) {
-        navigate(`/workspace/${response.data.sessionId}`);
+        const sessionId = response.data.sessionId;
+        // 2. If a template is selected, apply it
+        if (selectedTemplate !== 'blank') {
+          await chatService.setupSession(sessionId, selectedTemplate);
+        }
+        // 3. Navigate to workspace
+        navigate(`/workspace/${sessionId}`);
       } else {
         toast.error('Failed to create project');
       }
@@ -104,7 +113,7 @@ export function HomePage() {
     try {
       const response = await chatService.updateSessionTitle(sessionToRename.id, newTitle);
       if (response.success) {
-        setSessions(prev => prev.map(s => 
+        setSessions(prev => prev.map(s =>
           s.id === sessionToRename.id ? { ...s, title: newTitle } : s
         ));
         toast.success('Project renamed');
@@ -142,7 +151,7 @@ export function HomePage() {
           <ThemeToggle className="relative" />
         </div>
         {/* Hero Section */}
-        <div className="relative py-20 md:py-32 px-4 text-center">
+        <div className="relative py-16 md:py-24 px-4 text-center">
           <div className="absolute inset-0 bg-gradient-mesh opacity-10 pointer-events-none" />
           <div className="relative z-10 max-w-3xl mx-auto space-y-8 animate-fade-in">
             <motion.div
@@ -171,17 +180,55 @@ export function HomePage() {
             >
               Describe your application in plain English, and Aether will architect, build, and deploy it for you.
             </motion.p>
+            {/* Template Selection */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.25 }}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg mx-auto mt-8"
+            >
+              <div
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-4 transition-all hover:border-blue-500/50 hover:bg-accent/50 text-left",
+                  selectedTemplate === 'blank' ? "border-blue-500 bg-blue-500/5" : "border-muted bg-background"
+                )}
+                onClick={() => setSelectedTemplate('blank')}
+              >
+                <div className="flex items-center gap-3 mb-2">
+                  <div className={cn("p-2 rounded-lg", selectedTemplate === 'blank' ? "bg-blue-500 text-white" : "bg-muted text-muted-foreground")}>
+                    <Square className="w-5 h-5" />
+                  </div>
+                  <span className="font-semibold">Blank Canvas</span>
+                </div>
+                <p className="text-xs text-muted-foreground">Start from scratch. Best for custom prompts.</p>
+              </div>
+              <div
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-4 transition-all hover:border-blue-500/50 hover:bg-accent/50 text-left",
+                  selectedTemplate === 'react-starter' ? "border-blue-500 bg-blue-500/5" : "border-muted bg-background"
+                )}
+                onClick={() => setSelectedTemplate('react-starter')}
+              >
+                <div className="flex items-center gap-3 mb-2">
+                  <div className={cn("p-2 rounded-lg", selectedTemplate === 'react-starter' ? "bg-blue-500 text-white" : "bg-muted text-muted-foreground")}>
+                    <LayoutTemplate className="w-5 h-5" />
+                  </div>
+                  <span className="font-semibold">React Starter</span>
+                </div>
+                <p className="text-xs text-muted-foreground">Pre-configured with Vite, Tailwind & Shadcn.</p>
+              </div>
+            </motion.div>
             <motion.form
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
               onSubmit={handleCreateProject}
-              className="max-w-lg mx-auto flex gap-2 mt-8"
+              className="max-w-lg mx-auto flex gap-2 mt-6"
             >
               <Input
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder="What do you want to build?"
+                placeholder={selectedTemplate === 'react-starter' ? "Describe your app (optional)..." : "What do you want to build?"}
                 className="h-12 text-lg px-4 bg-background/50 backdrop-blur border-muted-foreground/20 focus-visible:ring-blue-500 shadow-sm"
                 disabled={isCreating}
               />
@@ -253,7 +300,7 @@ export function HomePage() {
                                 Rename
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem 
+                              <DropdownMenuItem
                                 className="text-red-600 focus:text-red-600"
                                 onClick={(e) => handleDeleteSession(e, session.id)}
                               >
