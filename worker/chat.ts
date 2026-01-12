@@ -73,6 +73,8 @@ export class ChatHandler {
           for (let i = 0; i < delta.tool_calls.length; i++) {
             const deltaToolCall = delta.tool_calls[i];
             if (!accumulatedToolCalls[i]) {
+              // Initialize the tool call object
+              // We explicitly cast to the expected type structure for the accumulator
               accumulatedToolCalls[i] = {
                 id: deltaToolCall.id || `tool_${Date.now()}_${i}`,
                 type: 'function',
@@ -80,14 +82,19 @@ export class ChatHandler {
                   name: deltaToolCall.function?.name || '',
                   arguments: deltaToolCall.function?.arguments || ''
                 }
-              };
+              } as ChatCompletionMessageToolCall;
             } else {
               // Append to existing tool call
-              if (deltaToolCall.function?.name && !accumulatedToolCalls[i].function.name) {
-                accumulatedToolCalls[i].function.name = deltaToolCall.function.name;
-              }
-              if (deltaToolCall.function?.arguments) {
-                accumulatedToolCalls[i].function.arguments += deltaToolCall.function.arguments;
+              // We need to check if it's a function type before accessing function properties
+              // although in this context it should be, as we initialized it as such
+              const currentToolCall = accumulatedToolCalls[i];
+              if (currentToolCall.type === 'function') {
+                if (deltaToolCall.function?.name) {
+                  currentToolCall.function.name += deltaToolCall.function.name;
+                }
+                if (deltaToolCall.function?.arguments) {
+                  currentToolCall.function.arguments += deltaToolCall.function.arguments;
+                }
               }
             }
           }
@@ -115,15 +122,15 @@ export class ChatHandler {
       return { content: 'I apologize, but I encountered an issue processing your request.' };
     }
     if (!responseMessage.tool_calls) {
-      return { 
-        content: responseMessage.content || 'I apologize, but I encountered an issue.' 
+      return {
+        content: responseMessage.content || 'I apologize, but I encountered an issue.'
       };
     }
     const toolCalls = await this.executeToolCalls(responseMessage.tool_calls, fileSystem);
     const finalResponse = await this.generateToolResponse(
-      message, 
-      conversationHistory, 
-      responseMessage.tool_calls, 
+      message,
+      conversationHistory,
+      responseMessage.tool_calls,
       toolCalls
     );
     return { content: finalResponse, toolCalls };
@@ -138,6 +145,10 @@ export class ChatHandler {
     return Promise.all(
       openAiToolCalls.map(async (tc) => {
         try {
+          // Type guard to ensure we are dealing with a function tool call
+          if (tc.type !== 'function') {
+            throw new Error(`Unsupported tool type: ${tc.type}`);
+          }
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
           // Pass the file system context to the tool execution
           const result = await executeTool(tc.function.name, args, { files: fileSystem });
@@ -148,12 +159,12 @@ export class ChatHandler {
             result
           };
         } catch (error) {
-          console.error(`Tool execution failed for ${tc.function.name}:`, error);
+          console.error(`Tool execution failed for ${tc.type === 'function' ? tc.function.name : 'unknown'}:`, error);
           return {
             id: tc.id,
-            name: tc.function.name,
+            name: tc.type === 'function' ? tc.function.name : 'unknown',
             arguments: {},
-            result: { error: `Failed to execute ${tc.function.name}: ${error instanceof Error ? error.message : 'Unknown error'}` }
+            result: { error: `Failed to execute tool: ${error instanceof Error ? error.message : 'Unknown error'}` }
           };
         }
       })
@@ -177,10 +188,12 @@ export class ChatHandler {
     });
     // Add the tool results
     toolResults.forEach((result, index) => {
+      // Find the corresponding tool call ID
+      const toolCallId = openAiToolCalls[index]?.id || result.id;
       messages.push({
         role: 'tool',
         content: JSON.stringify(result.result),
-        tool_call_id: openAiToolCalls[index]?.id || result.id
+        tool_call_id: toolCallId
       });
     });
     const followUpCompletion = await this.client.chat.completions.create({
@@ -207,7 +220,8 @@ GUIDELINES:
 5. Use Tailwind CSS for styling (already configured).
 6. Be concise in your explanations but thorough in your code.
 7. If you need to see the current files, use 'manage_file' with action='list'.
-8. If modifying a file, read it first if you're unsure of the content.
+8. CRITICAL: Before modifying an existing file, ALWAYS use 'manage_file' with action='read' to get its current content. Never overwrite a file without knowing what's inside.
+9. If modifying a file, ensure you keep the existing functionality unless asked to remove it.
 CURRENT ENVIRONMENT:
 - React 18 + Vite
 - Tailwind CSS + shadcn/ui

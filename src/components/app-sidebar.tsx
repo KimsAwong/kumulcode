@@ -1,5 +1,6 @@
 import React from "react";
 import { Home, Layers, Compass, Star, Settings, LifeBuoy } from "lucide-react";
+import { useLocation, Link } from "react-router-dom";
 import {
   Sidebar,
   SidebarContent,
@@ -15,28 +16,35 @@ import {
   SidebarMenuAction,
   SidebarMenuBadge,
 } from "@/components/ui/sidebar";
-
 export function AppSidebar(): JSX.Element {
+  const location = useLocation();
+  const pathname = location.pathname;
   return (
     <Sidebar>
       <SidebarHeader>
         <div className="flex items-center gap-2 px-2 py-1">
-          <div className="h-6 w-6 rounded-md bg-gradient-to-br from-indigo-500 to-purple-500" />
-          <span className="text-sm font-medium">Template</span>
+          <div className="h-6 w-6 rounded-md bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center">
+            <span className="text-xs font-bold text-white">A</span>
+          </div>
+          <span className="text-sm font-medium">Aether Architect</span>
         </div>
-        <SidebarInput placeholder="Search" />
+        <SidebarInput placeholder="Search projects..." />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild isActive>
-                <a href="#"><Home /> <span>Home</span></a>
+              <SidebarMenuButton asChild isActive={pathname === "/"}>
+                <Link to="/">
+                  <Home /> <span>Home</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <a href="#"><Layers /> <span>Projects</span></a>
+              <SidebarMenuButton asChild isActive={pathname.startsWith("/workspace")}>
+                <Link to="/">
+                  <Layers /> <span>Projects</span>
+                </Link>
               </SidebarMenuButton>
               <SidebarMenuAction>
                 <Star className="size-4" />
@@ -49,9 +57,7 @@ export function AppSidebar(): JSX.Element {
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
-
         <SidebarSeparator />
-
         <SidebarGroup>
           <SidebarGroupLabel>Quick Links</SidebarGroupLabel>
           <SidebarMenu>
@@ -59,7 +65,7 @@ export function AppSidebar(): JSX.Element {
               <SidebarMenuButton asChild>
                 <a href="#"><Star /> <span>Starred</span></a>
               </SidebarMenuButton>
-              <SidebarMenuBadge>5</SidebarMenuBadge>
+              <SidebarMenuBadge>0</SidebarMenuBadge>
             </SidebarMenuItem>
             <SidebarMenuItem>
               <SidebarMenuButton asChild>
@@ -67,15 +73,20 @@ export function AppSidebar(): JSX.Element {
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <a href="#"><Settings /> <span>Settings</span></a>
+              <SidebarMenuButton asChild isActive={pathname === "/settings"}>
+                <Link to="/settings">
+                  <Settings /> <span>Settings</span>
+                </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter>
-        <div className="px-2 text-xs text-muted-foreground">A simple shadcn sidebar</div>
+        <div className="px-2 py-2 text-xs text-muted-foreground border-t">
+          <p>Built with ❤️ by Aurelia</p>
+          <p className="opacity-50">v1.0.0</p>
+        </div>
       </SidebarFooter>
     </Sidebar>
   );
