@@ -12,6 +12,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { downloadProjectAsZip } from '@/lib/zip-utils';
 import { toast } from 'sonner';
 import { MessageSquare, Eye } from 'lucide-react';
+import { GridPattern } from '@/components/ui/grid-pattern';
 export function WorkspacePage() {
   const { projectId } = useParams();
   const setFiles = useVirtualFS(s => s.setFiles);
@@ -94,7 +95,13 @@ export function WorkspacePage() {
   };
   return (
     <AppLayout className="h-screen overflow-hidden" contentClassName="p-0 h-full max-w-none">
-      <div className="h-[calc(100vh-3.5rem)] md:h-screen w-full bg-background overflow-hidden flex flex-col">
+      <div className="h-[calc(100vh-3.5rem)] md:h-screen w-full bg-background overflow-hidden flex flex-col relative">
+        {/* Global Workspace Grid */}
+        <GridPattern
+          width={40}
+          height={40}
+          className="absolute inset-0 z-0 opacity-[0.02] dark:opacity-[0.04] pointer-events-none"
+        />
         <WorkspaceHeader
           title={projectTitle}
           onRename={handleRename}
@@ -103,15 +110,15 @@ export function WorkspacePage() {
           customInstructions={customInstructions}
           onUpdateSettings={handleUpdateSettings}
         />
-        <div className="flex-1 overflow-hidden">
+        <div className="flex-1 overflow-hidden relative z-10">
           {isMobile ? (
             <Tabs defaultValue="chat" className="h-full flex flex-col">
-              <TabsList className="w-full justify-start rounded-none border-b h-12 px-4 bg-muted/20">
-                <TabsTrigger value="chat" className="flex-1 data-[state=active]:bg-background">
+              <TabsList className="w-full justify-start rounded-none border-b h-12 px-4 bg-muted/20 backdrop-blur-sm">
+                <TabsTrigger value="chat" className="flex-1 data-[state=active]:bg-background/80">
                   <MessageSquare className="w-4 h-4 mr-2" />
                   Chat
                 </TabsTrigger>
-                <TabsTrigger value="preview" className="flex-1 data-[state=active]:bg-background">
+                <TabsTrigger value="preview" className="flex-1 data-[state=active]:bg-background/80">
                   <Eye className="w-4 h-4 mr-2" />
                   Preview
                 </TabsTrigger>
@@ -125,11 +132,11 @@ export function WorkspacePage() {
             </Tabs>
           ) : (
             <ResizablePanelGroup direction="horizontal" className="h-full w-full rounded-none border-0">
-              <ResizablePanel defaultSize={40} minSize={30} maxSize={50} className="border-r">
+              <ResizablePanel defaultSize={40} minSize={30} maxSize={50} className="border-r bg-background/30 backdrop-blur-sm">
                 <ChatPanel />
               </ResizablePanel>
               <ResizableHandle withHandle />
-              <ResizablePanel defaultSize={60}>
+              <ResizablePanel defaultSize={60} className="bg-background">
                 <PreviewPanel />
               </ResizablePanel>
             </ResizablePanelGroup>

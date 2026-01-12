@@ -9,9 +9,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
-import { FileText, Folder, Calendar, Share2, Copy, Check, HardDrive } from 'lucide-react';
+import { FileText, Folder, Calendar, Share2, Copy, Check, HardDrive, Activity } from 'lucide-react';
 import { FileSystemItem } from '@/lib/virtual-fs';
 import { toast } from 'sonner';
+import { AreaChart, Area, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
+import { generateActivityData } from '@/lib/analytics-utils';
 interface ProjectInfoDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,6 +47,7 @@ export function ProjectInfoDialog({
       size: formatSize(totalSize)
     };
   }, [files]);
+  const activityData = useMemo(() => generateActivityData(title), [title]);
   const mockShareUrl = `https://demiurge.app/p/${title.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Math.floor(Math.random() * 10000)}`;
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(mockShareUrl);
@@ -109,15 +112,53 @@ export function ProjectInfoDialog({
             </CardContent>
           </Card>
         </div>
-        <div className="space-y-3 pt-2 border-t">
+        {/* Deep Analytics Section */}
+        <div className="space-y-3">
+          <h4 className="text-sm font-medium flex items-center gap-2">
+            <Activity className="w-4 h-4 text-indigo-500" />
+            Project Velocity
+          </h4>
+          <div className="h-40 w-full border rounded-lg bg-card/50 p-2 overflow-hidden">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={activityData}>
+                <defs>
+                  <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  stroke="#6366f1"
+                  fillOpacity={1}
+                  fill="url(#velocityGradient)"
+                  strokeWidth={2}
+                />
+                <RechartsTooltip
+                  contentStyle={{
+                    backgroundColor: 'rgba(0,0,0,0.8)',
+                    border: 'none',
+                    borderRadius: '8px',
+                    color: '#fff',
+                    fontSize: '12px'
+                  }}
+                  itemStyle={{ color: '#fff' }}
+                  cursor={{ stroke: 'rgba(255,255,255,0.2)' }}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div className="space-y-3 pt-4 border-t">
           <div className="flex items-center gap-2 text-sm font-medium">
             <Share2 className="w-4 h-4" />
             Share Project
           </div>
           <div className="flex gap-2">
-            <Input 
-              value={mockShareUrl} 
-              readOnly 
+            <Input
+              value={mockShareUrl}
+              readOnly
               className="font-mono text-xs bg-muted/50"
             />
             <Button size="icon" variant="outline" onClick={handleCopyUrl}>

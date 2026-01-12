@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Paperclip, Mic, Bug, Loader2, HelpCircle } from 'lucide-react';
+import { Send, Bot, User, Paperclip, Mic, Bug, Loader2, HelpCircle, Sparkles, Zap, Layers, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -12,6 +12,7 @@ import { chatService } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { useLogStore } from '@/lib/log-store';
 import { BuildProgress } from './BuildProgress';
+import { GridPattern } from '@/components/ui/grid-pattern';
 import type { Message, ClarificationArgs } from '../../../worker/types';
 interface ClarificationCardProps {
   args: ClarificationArgs;
@@ -189,65 +190,156 @@ export function ChatPanel() {
       handleSubmit(e);
     }
   };
+  const handleSuggestionClick = (suggestion: string) => {
+    setInput(suggestion);
+    // Optional: auto-submit
+    // handleSubmit(undefined, suggestion);
+  };
   // Check if the last message is a clarification request
   const lastMessage = messages[messages.length - 1];
   const clarificationCall = lastMessage?.role === 'assistant' && lastMessage.toolCalls?.find(tc => tc.name === 'ask_clarification');
   return (
-    <div className="flex flex-col h-full h-screen bg-background">
-      <ScrollArea className="flex-1 p-4">
-        <div className="space-y-6 max-w-3xl mx-auto pb-4">
-          <AnimatePresence initial={false}>
-            {messages.map((msg, idx) => (
+    <div className="flex flex-col h-full relative overflow-hidden bg-background/50 backdrop-blur-sm">
+      {/* Background Grid */}
+      <GridPattern
+        width={30}
+        height={30}
+        x={-1}
+        y={-1}
+        className="absolute inset-0 z-0 opacity-[0.03] dark:opacity-[0.05] pointer-events-none"
+      />
+      <ScrollArea className="flex-1 p-4 relative z-10">
+        <div className="space-y-6 max-w-3xl mx-auto pb-4 min-h-[calc(100vh-12rem)]">
+          {messages.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full min-h-[50vh] text-center space-y-8 animate-fade-in py-12">
               <motion.div
-                key={msg.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-                className={cn(
-                  "flex gap-4",
-                  msg.role === 'user' ? "flex-row-reverse" : "flex-row"
-                )}
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.5 }}
+                className="relative"
               >
-                <Avatar className={cn(
-                  "w-8 h-8 border shrink-0",
-                  msg.role === 'assistant' ? "bg-blue-600 border-blue-600" : "bg-zinc-800"
-                )}>
-                  {msg.role === 'assistant' ? (
-                    <AvatarImage src="/bot-avatar.png" className="p-1.5 invert" />
-                  ) : null}
-                  <AvatarFallback className={msg.role === 'assistant' ? "bg-transparent text-white" : ""}>
-                    {msg.role === 'assistant' ? <Bot className="w-4 h-4" /> : <User className="w-4 h-4" />}
-                  </AvatarFallback>
-                </Avatar>
-                <div className={cn(
-                  "flex flex-col max-w-[85%] min-w-0",
-                  msg.role === 'user' ? "items-end" : "items-start"
-                )}>
-                  <div className={cn(
-                    "px-4 py-3 rounded-2xl text-sm shadow-sm w-full",
-                    msg.role === 'user'
-                      ? "bg-primary text-primary-foreground rounded-tr-sm"
-                      : "bg-muted/50 border rounded-tl-sm"
-                  )}>
-                    {msg.content && <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>}
-                    {msg.toolCalls && msg.toolCalls.length > 0 && (
-                      <BuildProgress toolCalls={msg.toolCalls} />
-                    )}
-                    {/* Render Clarification Card if it's the last message and has the tool call */}
-                    {msg === lastMessage && clarificationCall && (
-                      <ClarificationCard
-                        args={clarificationCall.arguments as unknown as ClarificationArgs}
-                        onAnswer={(answer) => handleSubmit(undefined, answer)}
-                      />
-                    )}
-                  </div>
-                  <span className="text-[10px] text-muted-foreground mt-1 opacity-50 px-1">
-                    {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>
+                <div className="absolute inset-0 bg-indigo-500/20 blur-3xl rounded-full" />
+                <div className="relative w-20 h-20 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-xl shadow-indigo-500/20">
+                  <Sparkles className="w-10 h-10 text-white" />
                 </div>
               </motion.div>
-            ))}
-          </AnimatePresence>
+              <div className="space-y-3 max-w-md">
+                <h2 className="text-3xl font-display font-bold tracking-tight">
+                  Architect Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-500">Ambition</span>
+                </h2>
+                <p className="text-muted-foreground text-lg">
+                  Describe your vision, and Demiurge will construct the reality.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
+                <Button
+                  variant="outline"
+                  className="h-auto py-4 px-4 justify-start text-left hover:border-indigo-500/50 hover:bg-indigo-500/5 group"
+                  onClick={() => handleSuggestionClick("Build a modern SaaS dashboard with a sidebar and charts")}
+                >
+                  <div className="mr-3 p-2 rounded-lg bg-indigo-500/10 text-indigo-500 group-hover:bg-indigo-500 group-hover:text-white transition-colors">
+                    <Layout className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-medium">SaaS Dashboard</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">Sidebar, charts, and tables</div>
+                  </div>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-auto py-4 px-4 justify-start text-left hover:border-purple-500/50 hover:bg-purple-500/5 group"
+                  onClick={() => handleSuggestionClick("Create a landing page for an AI startup with hero section")}
+                >
+                  <div className="mr-3 p-2 rounded-lg bg-purple-500/10 text-purple-500 group-hover:bg-purple-500 group-hover:text-white transition-colors">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-medium">Landing Page</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">Hero, features, and pricing</div>
+                  </div>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-auto py-4 px-4 justify-start text-left hover:border-blue-500/50 hover:bg-blue-500/5 group"
+                  onClick={() => handleSuggestionClick("Build a Kanban board with drag and drop functionality")}
+                >
+                  <div className="mr-3 p-2 rounded-lg bg-blue-500/10 text-blue-500 group-hover:bg-blue-500 group-hover:text-white transition-colors">
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-medium">Kanban Board</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">Drag & drop task management</div>
+                  </div>
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-auto py-4 px-4 justify-start text-left hover:border-emerald-500/50 hover:bg-emerald-500/5 group"
+                  onClick={() => handleSuggestionClick("Create a personal portfolio with a blog section")}
+                >
+                  <div className="mr-3 p-2 rounded-lg bg-emerald-500/10 text-emerald-500 group-hover:bg-emerald-500 group-hover:text-white transition-colors">
+                    <User className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="font-medium">Portfolio</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">Showcase work and blog</div>
+                  </div>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <AnimatePresence initial={false}>
+              {messages.map((msg, idx) => (
+                <motion.div
+                  key={msg.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className={cn(
+                    "flex gap-4",
+                    msg.role === 'user' ? "flex-row-reverse" : "flex-row"
+                  )}
+                >
+                  <Avatar className={cn(
+                    "w-8 h-8 border shrink-0",
+                    msg.role === 'assistant' ? "bg-indigo-600 border-indigo-600" : "bg-zinc-800"
+                  )}>
+                    {msg.role === 'assistant' ? (
+                      <AvatarImage src="/bot-avatar.png" className="p-1.5 invert" />
+                    ) : null}
+                    <AvatarFallback className={msg.role === 'assistant' ? "bg-transparent text-white" : ""}>
+                      {msg.role === 'assistant' ? <Bot className="w-4 h-4" /> : <User className="w-4 h-4" />}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className={cn(
+                    "flex flex-col max-w-[85%] min-w-0",
+                    msg.role === 'user' ? "items-end" : "items-start"
+                  )}>
+                    <div className={cn(
+                      "px-4 py-3 rounded-2xl text-sm shadow-sm w-full",
+                      msg.role === 'user'
+                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                        : "bg-muted/80 backdrop-blur-sm border rounded-tl-sm"
+                    )}>
+                      {msg.content && <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>}
+                      {msg.toolCalls && msg.toolCalls.length > 0 && (
+                        <BuildProgress toolCalls={msg.toolCalls} />
+                      )}
+                      {/* Render Clarification Card if it's the last message and has the tool call */}
+                      {msg === lastMessage && clarificationCall && (
+                        <ClarificationCard
+                          args={clarificationCall.arguments as unknown as ClarificationArgs}
+                          onAnswer={(answer) => handleSubmit(undefined, answer)}
+                        />
+                      )}
+                    </div>
+                    <span className="text-[10px] text-muted-foreground mt-1 opacity-50 px-1">
+                      {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          )}
           {/* Streaming Message Indicator */}
           {isTyping && streamingContent && (
             <motion.div
@@ -255,15 +347,15 @@ export function ChatPanel() {
               animate={{ opacity: 1, y: 0 }}
               className="flex gap-4"
             >
-              <Avatar className="w-8 h-8 border bg-blue-600 border-blue-600 shrink-0">
+              <Avatar className="w-8 h-8 border bg-indigo-600 border-indigo-600 shrink-0">
                 <AvatarFallback className="bg-transparent text-white">
                   <Bot className="w-4 h-4" />
                 </AvatarFallback>
               </Avatar>
-              <div className="bg-muted/50 border px-4 py-3 rounded-2xl rounded-tl-sm max-w-[85%]">
+              <div className="bg-muted/80 backdrop-blur-sm border px-4 py-3 rounded-2xl rounded-tl-sm max-w-[85%]">
                 <p className="whitespace-pre-wrap leading-relaxed text-sm">
                   {streamingContent}
-                  <span className="inline-block w-1.5 h-4 ml-1 align-middle bg-blue-500 animate-pulse" />
+                  <span className="inline-block w-1.5 h-4 ml-1 align-middle bg-indigo-500 animate-pulse" />
                 </p>
               </div>
             </motion.div>
@@ -275,12 +367,12 @@ export function ChatPanel() {
               animate={{ opacity: 1, y: 0 }}
               className="flex gap-4"
             >
-              <Avatar className="w-8 h-8 border bg-blue-600 border-blue-600 shrink-0">
+              <Avatar className="w-8 h-8 border bg-indigo-600 border-indigo-600 shrink-0">
                 <AvatarFallback className="bg-transparent text-white">
                   <Bot className="w-4 h-4" />
                 </AvatarFallback>
               </Avatar>
-              <div className="bg-muted/50 border px-4 py-3 rounded-2xl rounded-tl-sm flex items-center gap-2 text-sm text-muted-foreground">
+              <div className="bg-muted/80 backdrop-blur-sm border px-4 py-3 rounded-2xl rounded-tl-sm flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 <span>Generating response...</span>
               </div>
@@ -289,9 +381,9 @@ export function ChatPanel() {
           <div ref={scrollRef} />
         </div>
       </ScrollArea>
-      <div className="p-4 bg-background border-t">
+      <div className="p-4 bg-background/80 backdrop-blur-md border-t relative z-20">
         <div className="max-w-3xl mx-auto relative">
-          <form onSubmit={handleSubmit} className="relative flex items-end gap-2 bg-muted/30 p-2 rounded-xl border focus-within:ring-1 focus-within:ring-ring focus-within:border-ring transition-all shadow-sm">
+          <form onSubmit={handleSubmit} className="relative flex items-end gap-2 bg-muted/50 p-2 rounded-xl border focus-within:ring-1 focus-within:ring-ring focus-within:border-ring transition-all shadow-sm">
             <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground hover:text-foreground shrink-0">
               <Paperclip className="w-4 h-4" />
             </Button>
@@ -329,7 +421,7 @@ export function ChatPanel() {
                 </TooltipProvider>
               )}
               {input.trim() ? (
-                <Button type="submit" size="icon" className="h-9 w-9 bg-blue-600 hover:bg-blue-700 text-white shadow-sm" disabled={isTyping}>
+                <Button type="submit" size="icon" className="h-9 w-9 bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm" disabled={isTyping}>
                   <Send className="w-4 h-4" />
                 </Button>
               ) : (
@@ -340,7 +432,7 @@ export function ChatPanel() {
             </div>
           </form>
           <p className="text-[10px] text-center text-muted-foreground mt-2">
-            Aether can make mistakes. Review generated code carefully.
+            Demiurge can make mistakes. Review generated code carefully.
           </p>
         </div>
       </div>
