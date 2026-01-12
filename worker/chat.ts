@@ -1,7 +1,7 @@
 import OpenAI from 'openai';
 import type { Message, ToolCall, FileSystemItem } from './types';
 import { getToolDefinitions, executeTool } from './tools';
-import { ChatCompletionMessageFunctionToolCall } from 'openai/resources/index.mjs';
+import type { ChatCompletionMessageParam, ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
 /**
  * ChatHandler - Handles all chat-related operations
  */
@@ -60,7 +60,7 @@ export class ChatHandler {
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
-    const accumulatedToolCalls: ChatCompletionMessageFunctionToolCall[] = [];
+    const accumulatedToolCalls: ChatCompletionMessageToolCall[] = [];
     try {
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta;
@@ -115,15 +115,15 @@ export class ChatHandler {
       return { content: 'I apologize, but I encountered an issue processing your request.' };
     }
     if (!responseMessage.tool_calls) {
-      return {
-        content: responseMessage.content || 'I apologize, but I encountered an issue.'
+      return { 
+        content: responseMessage.content || 'I apologize, but I encountered an issue.' 
       };
     }
-    const toolCalls = await this.executeToolCalls(responseMessage.tool_calls as ChatCompletionMessageFunctionToolCall[], fileSystem);
+    const toolCalls = await this.executeToolCalls(responseMessage.tool_calls, fileSystem);
     const finalResponse = await this.generateToolResponse(
-      message,
-      conversationHistory,
-      responseMessage.tool_calls,
+      message, 
+      conversationHistory, 
+      responseMessage.tool_calls, 
       toolCalls
     );
     return { content: finalResponse, toolCalls };
@@ -132,7 +132,7 @@ export class ChatHandler {
    * Execute all tool calls from OpenAI response
    */
   private async executeToolCalls(
-    openAiToolCalls: ChatCompletionMessageFunctionToolCall[],
+    openAiToolCalls: ChatCompletionMessageToolCall[],
     fileSystem: Record<string, FileSystemItem>
   ): Promise<ToolCall[]> {
     return Promise.all(
@@ -165,26 +165,27 @@ export class ChatHandler {
   private async generateToolResponse(
     userMessage: string,
     history: Message[],
-    openAiToolCalls: OpenAI.Chat.Completions.ChatCompletionMessageToolCall[],
+    openAiToolCalls: ChatCompletionMessageToolCall[],
     toolResults: ToolCall[]
   ): Promise<string> {
+    const messages = this.buildConversationMessages(userMessage, history);
+    // Add the assistant's tool call message
+    messages.push({
+      role: 'assistant',
+      content: null,
+      tool_calls: openAiToolCalls
+    });
+    // Add the tool results
+    toolResults.forEach((result, index) => {
+      messages.push({
+        role: 'tool',
+        content: JSON.stringify(result.result),
+        tool_call_id: openAiToolCalls[index]?.id || result.id
+      });
+    });
     const followUpCompletion = await this.client.chat.completions.create({
       model: this.model,
-      messages: [
-        { role: 'system', content: 'You are a helpful AI assistant. Respond naturally to the tool results.' },
-        ...history.slice(-3).map(m => ({ role: m.role as 'user' | 'assistant' | 'system', content: m.content })),
-        { role: 'user', content: userMessage },
-        {
-          role: 'assistant',
-          content: null,
-          tool_calls: openAiToolCalls
-        },
-        ...toolResults.map((result, index) => ({
-          role: 'tool' as const,
-          content: JSON.stringify(result.result),
-          tool_call_id: openAiToolCalls[index]?.id || result.id
-        }))
-      ],
+      messages,
       max_tokens: 16000
     });
     return followUpCompletion.choices[0]?.message?.content || 'Tool results processed successfully.';
@@ -192,11 +193,10 @@ export class ChatHandler {
   /**
    * Build conversation messages for OpenAI API
    */
-  private buildConversationMessages(userMessage: string, history: Message[]) {
-    return [
-      {
-        role: 'system' as const,
-        content: `You are Aether, an expert Full-Stack AI Architect.
+  private buildConversationMessages(userMessage: string, history: Message[]): ChatCompletionMessageParam[] {
+    const systemMessage: ChatCompletionMessageParam = {
+      role: 'system',
+      content: `You are Aether, an expert Full-Stack AI Architect.
 Your goal is to build, modify, and deploy web applications based on user requests.
 You have access to a Virtual File System (VFS) and can create, read, update, and delete files.
 GUIDELINES:
@@ -214,13 +214,44 @@ CURRENT ENVIRONMENT:
 - Lucide React Icons
 - Framer Motion
 `
-      },
-      ...history.slice(-10).map(m => ({
-        role: m.role as 'user' | 'assistant' | 'system',
-        content: m.content
-      })),
-      { role: 'user' as const, content: userMessage }
-    ];
+    };
+    const historyMessages: ChatCompletionMessageParam[] = history.slice(-10).map(m => {
+      if (m.role === 'user') {
+        return { role: 'user', content: m.content || '' };
+      }
+      if (m.role === 'assistant') {
+        const msg: ChatCompletionMessageParam = {
+          role: 'assistant',
+          content: m.content
+        };
+        // Map internal tool calls back to OpenAI format if they exist
+        if (m.toolCalls && m.toolCalls.length > 0) {
+          msg.tool_calls = m.toolCalls.map(tc => ({
+            id: tc.id,
+            type: 'function',
+            function: {
+              name: tc.name,
+              arguments: JSON.stringify(tc.arguments)
+            }
+          }));
+        }
+        return msg;
+      }
+      if (m.role === 'tool') {
+        return {
+          role: 'tool',
+          content: m.content || '',
+          tool_call_id: m.tool_call_id || ''
+        };
+      }
+      // Fallback for system or other roles
+      return { role: 'system', content: m.content || '' };
+    });
+    const currentUserMessage: ChatCompletionMessageParam = {
+      role: 'user',
+      content: userMessage
+    };
+    return [systemMessage, ...historyMessages, currentUserMessage];
   }
   updateModel(newModel: string): void {
     this.model = newModel;

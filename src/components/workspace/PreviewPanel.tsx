@@ -1,18 +1,58 @@
-import React from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal } from 'lucide-react';
+import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileExplorer } from './FileExplorer';
 import { CodeBlock } from '@/components/ui/code-block';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+import { 
+  SandpackProvider, 
+  SandpackLayout, 
+  SandpackPreview, 
+  useSandpack,
+  SandpackConsole
+} from '@codesandbox/sandpack-react';
+import { buildFilePaths, getDependencies } from '@/lib/file-utils';
+import { useTheme } from '@/hooks/use-theme';
+// Custom refresh button component that uses Sandpack context
+const RefreshButton = () => {
+  const { sandpack } = useSandpack();
+  return (
+    <Button 
+      variant="ghost" 
+      size="icon" 
+      className="h-7 w-7"
+      onClick={() => sandpack.runSandpack()}
+      title="Refresh Preview"
+    >
+      <RefreshCw className="w-3.5 h-3.5" />
+    </Button>
+  );
+};
 export function PreviewPanel() {
   const files = useVirtualFS(s => s.files);
   const selectedFileId = useVirtualFS(s => s.selectedFileId);
   const selectedFile = selectedFileId ? files[selectedFileId] : null;
+  const { isDark } = useTheme();
+  const [key, setKey] = useState(0); // Force remount on hard refresh
+  // Transform VFS to Sandpack format
+  const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
+  const dependencies = useMemo(() => getDependencies(files), [files]);
+  // Default dependencies to ensure React works
+  const allDependencies = useMemo(() => ({
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "lucide-react": "^0.344.0",
+    "clsx": "^2.1.0",
+    "tailwind-merge": "^2.2.1",
+    "tailwindcss-animate": "^1.0.7",
+    ...dependencies
+  }), [dependencies]);
+  const hasFiles = Object.keys(sandpackFiles).length > 0;
   return (
     <div className="h-full flex flex-col bg-background">
-      <Tabs defaultValue="code" className="flex-1 flex flex-col h-full">
+      <Tabs defaultValue="preview" className="flex-1 flex flex-col h-full">
         <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/20">
           <TabsList className="h-8">
             <TabsTrigger value="preview" className="text-xs px-3 h-7 data-[state=active]:bg-background">
@@ -34,30 +74,63 @@ export function PreviewPanel() {
               </Button>
             </div>
             <div className="h-4 w-px bg-border mx-1" />
-            <Button variant="ghost" size="icon" className="h-7 w-7">
-              <RefreshCw className="w-3.5 h-3.5" />
-            </Button>
-            <Button size="sm" className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0">
+            {/* We can't put RefreshButton here directly because it needs SandpackProvider context. 
+                It will be rendered inside the provider below. */}
+            <Button 
+              size="sm" 
+              className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
+              onClick={() => setKey(k => k + 1)}
+            >
               <Play className="w-3 h-3 fill-current" />
               Run
             </Button>
           </div>
         </div>
-        <TabsContent value="preview" className="flex-1 m-0 relative bg-white dark:bg-zinc-950">
-          <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
-            <div className="text-center space-y-4 p-8">
-              <div className="w-20 h-20 mx-auto rounded-3xl bg-muted/50 flex items-center justify-center border border-dashed">
-                <Terminal className="w-10 h-10 opacity-50" />
-              </div>
-              <div>
-                <h3 className="font-medium text-foreground text-lg">Live Preview Engine</h3>
-                <p className="text-sm max-w-sm mx-auto mt-2 text-muted-foreground">
-                  The live preview engine will be activated in the next phase. 
-                  Currently, you can view the generated code in the "Code" tab.
-                </p>
+        <TabsContent value="preview" className="flex-1 m-0 relative bg-zinc-900 h-full overflow-hidden">
+          {hasFiles ? (
+            <SandpackProvider
+              key={key}
+              template="vite-react-ts"
+              theme={isDark ? "dark" : "light"}
+              files={sandpackFiles}
+              customSetup={{
+                dependencies: allDependencies,
+              }}
+              options={{
+                externalResources: ["https://cdn.tailwindcss.com"],
+                classes: {
+                  "sp-layout": "!h-full !border-0",
+                  "sp-preview": "!h-full",
+                  "sp-preview-iframe": "!h-full !bg-white",
+                }
+              }}
+              className="h-full w-full"
+            >
+              <SandpackLayout className="h-full w-full !rounded-none !border-0">
+                <SandpackPreview 
+                  showNavigator={true}
+                  showOpenInCodeSandbox={false}
+                  showRefreshButton={true}
+                  className="h-full w-full"
+                />
+              </SandpackLayout>
+            </SandpackProvider>
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+              <div className="text-center space-y-4 p-8">
+                <div className="w-20 h-20 mx-auto rounded-3xl bg-muted/10 flex items-center justify-center border border-dashed border-white/10">
+                  <Terminal className="w-10 h-10 opacity-50" />
+                </div>
+                <div>
+                  <h3 className="font-medium text-foreground text-lg">Ready to Build</h3>
+                  <p className="text-sm max-w-sm mx-auto mt-2 text-muted-foreground">
+                    Describe your app in the chat to start generating code. 
+                    The live preview will appear here automatically.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </TabsContent>
         <TabsContent value="code" className="flex-1 m-0 h-full overflow-hidden">
           <ResizablePanelGroup direction="horizontal" className="h-full">
