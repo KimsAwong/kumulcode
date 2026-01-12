@@ -96,6 +96,8 @@ export function ChatPanel() {
   const [streamingContent, setStreamingContent] = useState('');
   const [attachDebug, setAttachDebug] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Ref to store the latest handleSubmit function to avoid dependency cycles in useEffect
+  const handleSubmitRef = useRef<((e?: React.FormEvent, customContent?: string) => Promise<void>) | null>(null);
   // Zustand selectors
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
@@ -105,7 +107,9 @@ export function ChatPanel() {
   // Listen for external triggers (e.g. from SchemaViewer)
   useEffect(() => {
     const handleTrigger = (e: CustomEvent<string>) => {
-      handleSubmit(undefined, e.detail);
+      if (handleSubmitRef.current) {
+        handleSubmitRef.current(undefined, e.detail);
+      }
     };
     window.addEventListener('aether-trigger-message', handleTrigger as EventListener);
     return () => window.removeEventListener('aether-trigger-message', handleTrigger as EventListener);
@@ -192,6 +196,10 @@ export function ChatPanel() {
       setStreamingContent('');
     }
   };
+  // Update the ref whenever handleSubmit changes
+  useEffect(() => {
+    handleSubmitRef.current = handleSubmit;
+  }, [handleSubmit]);
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -334,7 +342,7 @@ export function ChatPanel() {
                       )}
                       {/* Render Clarification Card if it's the last message and has the tool call */}
                       {msg === lastMessage && clarificationCall && (
-                        <ClarificationCard
+                        <ClarificationCard 
                           args={clarificationCall.arguments as unknown as ClarificationArgs}
                           onAnswer={(answer) => handleSubmit(undefined, answer)}
                         />
@@ -409,10 +417,10 @@ export function ChatPanel() {
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
+                      <Button 
+                        type="button" 
+                        size="icon" 
+                        variant="ghost" 
                         className={cn(
                           "h-9 w-9 transition-colors",
                           attachDebug ? "text-red-500 bg-red-500/10 hover:bg-red-500/20" : "text-muted-foreground hover:text-red-500"

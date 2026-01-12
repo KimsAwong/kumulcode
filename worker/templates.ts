@@ -588,7 +588,7 @@ function Dashboard() {
             <UserIcon className="w-4 h-4" />
             {user?.name}
           </div>
-          <button
+          <button 
             onClick={() => signOut()}
             className="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
           >
@@ -1032,7 +1032,7 @@ export * from './Button';`
     content: `import React from 'react';
 export const Button = ({ children, onClick }: { children: React.ReactNode, onClick?: () => void }) => {
   return (
-    <button
+    <button 
       onClick={onClick}
       style={{ padding: '8px 16px', background: 'blue', color: 'white', borderRadius: '4px' }}
     >
@@ -1094,6 +1094,345 @@ const MONOREPO_STARTER_SCHEMA: AppSchema = {
     { name: "Multi-Platform", description: "Web, Mobile, and Desktop apps configured", status: "completed", priority: "high" }
   ]
 };
+// --- Vue Starter Definitions ---
+const VUE_STARTER_FILES: Record<string, FileSystemItem> = {
+  'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
+  'package-json': {
+    id: 'package-json',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'root',
+    content: JSON.stringify({
+      "name": "vue-starter",
+      "private": true,
+      "version": "0.0.0",
+      "type": "module",
+      "scripts": {
+        "dev": "vite",
+        "build": "vue-tsc && vite build",
+        "preview": "vite preview"
+      },
+      "dependencies": {
+        "vue": "^3.4.0"
+      },
+      "devDependencies": {
+        "@vitejs/plugin-vue": "^5.0.0",
+        "typescript": "^5.2.0",
+        "vite": "^5.2.0",
+        "vue-tsc": "^2.0.0"
+      }
+    }, null, 2)
+  },
+  'vite-config': {
+    id: 'vite-config',
+    name: 'vite.config.ts',
+    type: 'file',
+    parentId: 'root',
+    content: `import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+export default defineConfig({
+  plugins: [vue()],
+})`
+  },
+  'index-html': {
+    id: 'index-html',
+    name: 'index.html',
+    type: 'file',
+    parentId: 'root',
+    content: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vite + Vue + TS</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>`
+  },
+  'src-folder': {
+    id: 'src-folder',
+    name: 'src',
+    type: 'folder',
+    parentId: 'root',
+    isOpen: true
+  },
+  'main-ts': {
+    id: 'main-ts',
+    name: 'main.ts',
+    type: 'file',
+    parentId: 'src-folder',
+    content: `import { createApp } from 'vue'
+import './style.css'
+import App from './App.vue'
+createApp(App).mount('#app')`
+  },
+  'style-css': {
+    id: 'style-css',
+    name: 'style.css',
+    type: 'file',
+    parentId: 'src-folder',
+    content: `body {
+  margin: 0;
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+}`
+  },
+  'app-vue': {
+    id: 'app-vue',
+    name: 'App.vue',
+    type: 'file',
+    parentId: 'src-folder',
+    content: `<script setup lang="ts">
+import { ref } from 'vue'
+const count = ref(0)
+</script>
+<template>
+  <div class="container">
+    <h1>Vue + Vite</h1>
+    <div class="card">
+      <button type="button" @click="count++">count is {{ count }}</button>
+      <p>
+        Edit
+        <code>src/App.vue</code> to test HMR
+      </p>
+    </div>
+  </div>
+</template>
+<style scoped>
+.container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+.card {
+  padding: 2em;
+}
+</style>`
+  }
+};
+const VUE_STARTER_SCHEMA: AppSchema = {
+  metadata: {
+    name: "Vue Starter",
+    description: "Vue 3 + Vite + TypeScript boilerplate",
+    version: "0.1.0"
+  },
+  pipelineStatus: 'complete',
+  techStack: {
+    frontend: {
+      framework: "Vue",
+      language: "TypeScript",
+      styling: "CSS",
+      buildTool: "Vite",
+      uiLibrary: "None",
+      stateManagement: "Ref/Reactive"
+    },
+    backend: {
+      runtime: "None",
+      framework: "None",
+      language: "None",
+      type: "serverless",
+      apiType: "None"
+    },
+    database: {
+      type: "None",
+      orm: "None",
+      provider: "None"
+    },
+    infrastructure: {
+      provider: "Vercel",
+      type: "Static",
+      deployment: "Manual"
+    }
+  },
+  navigation: { routes: [] },
+  components: [
+    { name: "App", description: "Root Vue component", path: "src/App.vue" }
+  ],
+  backend: { endpoints: [] },
+  database: { models: [] },
+  features: [
+    { name: "Vue 3", description: "Progressive JavaScript Framework", status: "completed", priority: "high" },
+    { name: "Vite", description: "Next Generation Frontend Tooling", status: "completed", priority: "high" }
+  ]
+};
+// --- Svelte Starter Definitions ---
+const SVELTE_STARTER_FILES: Record<string, FileSystemItem> = {
+  'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
+  'package-json': {
+    id: 'package-json',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'root',
+    content: JSON.stringify({
+      "name": "svelte-starter",
+      "private": true,
+      "version": "0.0.0",
+      "type": "module",
+      "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview",
+        "check": "svelte-check --tsconfig ./tsconfig.json"
+      },
+      "dependencies": {
+        "svelte": "^4.2.0"
+      },
+      "devDependencies": {
+        "@sveltejs/vite-plugin-svelte": "^3.0.0",
+        "svelte-check": "^3.6.0",
+        "tslib": "^2.6.0",
+        "typescript": "^5.2.0",
+        "vite": "^5.2.0"
+      }
+    }, null, 2)
+  },
+  'vite-config': {
+    id: 'vite-config',
+    name: 'vite.config.ts',
+    type: 'file',
+    parentId: 'root',
+    content: `import { defineConfig } from 'vite'
+import { svelte } from '@sveltejs/vite-plugin-svelte'
+// https://vitejs.dev/config/
+export default defineConfig({
+  plugins: [svelte()],
+})`
+  },
+  'index-html': {
+    id: 'index-html',
+    name: 'index.html',
+    type: 'file',
+    parentId: 'root',
+    content: `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vite + Svelte + TS</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>`
+  },
+  'src-folder': {
+    id: 'src-folder',
+    name: 'src',
+    type: 'folder',
+    parentId: 'root',
+    isOpen: true
+  },
+  'main-ts': {
+    id: 'main-ts',
+    name: 'main.ts',
+    type: 'file',
+    parentId: 'src-folder',
+    content: `import './app.css'
+import App from './App.svelte'
+const app = new App({
+  target: document.getElementById('app')!,
+})
+export default app`
+  },
+  'app-css': {
+    id: 'app-css',
+    name: 'app.css',
+    type: 'file',
+    parentId: 'src-folder',
+    content: `body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+}`
+  },
+  'app-svelte': {
+    id: 'app-svelte',
+    name: 'App.svelte',
+    type: 'file',
+    parentId: 'src-folder',
+    content: `<script lang="ts">
+  let count = 0
+  const increment = () => {
+    count += 1
+  }
+</script>
+<main>
+  <div class="card">
+    <h1>Svelte + Vite</h1>
+    <button on:click={increment}>
+      count is {count}
+    </button>
+    <p>
+      Edit <code>src/App.svelte</code> to test HMR
+    </p>
+  </div>
+</main>
+<style>
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+  .card {
+    padding: 2em;
+    text-align: center;
+  }
+</style>`
+  }
+};
+const SVELTE_STARTER_SCHEMA: AppSchema = {
+  metadata: {
+    name: "Svelte Starter",
+    description: "Svelte 4 + Vite + TypeScript boilerplate",
+    version: "0.1.0"
+  },
+  pipelineStatus: 'complete',
+  techStack: {
+    frontend: {
+      framework: "Svelte",
+      language: "TypeScript",
+      styling: "CSS",
+      buildTool: "Vite",
+      uiLibrary: "None",
+      stateManagement: "Stores"
+    },
+    backend: {
+      runtime: "None",
+      framework: "None",
+      language: "None",
+      type: "serverless",
+      apiType: "None"
+    },
+    database: {
+      type: "None",
+      orm: "None",
+      provider: "None"
+    },
+    infrastructure: {
+      provider: "Vercel",
+      type: "Static",
+      deployment: "Manual"
+    }
+  },
+  navigation: { routes: [] },
+  components: [
+    { name: "App", description: "Root Svelte component", path: "src/App.svelte" }
+  ],
+  backend: { endpoints: [] },
+  database: { models: [] },
+  features: [
+    { name: "Svelte 4", description: "Cybernetically enhanced web apps", status: "completed", priority: "high" },
+    { name: "Vite", description: "Next Generation Frontend Tooling", status: "completed", priority: "high" }
+  ]
+};
 export const TEMPLATES: Record<string, ProjectTemplate> = {
   'react-starter': {
     id: 'react-starter',
@@ -1115,6 +1454,20 @@ export const TEMPLATES: Record<string, ProjectTemplate> = {
     description: 'Multi-platform workspace (Web, Mobile, Desktop, API)',
     files: MONOREPO_STARTER_FILES,
     schema: MONOREPO_STARTER_SCHEMA
+  },
+  'vue-starter': {
+    id: 'vue-starter',
+    name: 'Vue Starter',
+    description: 'Vue 3 + Vite + TypeScript boilerplate',
+    files: VUE_STARTER_FILES,
+    schema: VUE_STARTER_SCHEMA
+  },
+  'svelte-starter': {
+    id: 'svelte-starter',
+    name: 'Svelte Starter',
+    description: 'Svelte 4 + Vite + TypeScript boilerplate',
+    files: SVELTE_STARTER_FILES,
+    schema: SVELTE_STARTER_SCHEMA
   }
 };
 export function getTemplate(templateId: string): ProjectTemplate | null {

@@ -13,7 +13,9 @@ import {
   Activity,
   Users,
   Zap,
-  Layers
+  Layers,
+  Code,
+  FileCode
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -44,7 +46,7 @@ export function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter' | 'saas-starter' | 'monorepo-starter'>('blank');
+  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter' | 'saas-starter' | 'monorepo-starter' | 'vue-starter' | 'svelte-starter'>('blank');
   // Rename state
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [sessionToRename, setSessionToRename] = useState<SessionInfo | null>(null);
@@ -85,6 +87,8 @@ export function HomePage() {
       if (selectedTemplate === 'react-starter') defaultTitle = 'React Starter Project';
       if (selectedTemplate === 'saas-starter') defaultTitle = 'SaaS Starter Project';
       if (selectedTemplate === 'monorepo-starter') defaultTitle = 'Monorepo Project';
+      if (selectedTemplate === 'vue-starter') defaultTitle = 'Vue Starter Project';
+      if (selectedTemplate === 'svelte-starter') defaultTitle = 'Svelte Starter Project';
       // 1. Create the session
       const response = await chatService.createSession(
         prompt ? undefined : defaultTitle,
@@ -137,7 +141,7 @@ export function HomePage() {
     try {
       const response = await chatService.updateSessionTitle(sessionToRename.id, newTitle);
       if (response.success) {
-        setSessions(prev => prev.map(s =>
+        setSessions(prev => prev.map(s => 
           s.id === sessionToRename.id ? { ...s, title: newTitle } : s
         ));
         toast.success('Project renamed');
@@ -219,7 +223,7 @@ export function HomePage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.25 }}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-5xl mx-auto mt-12"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 max-w-6xl mx-auto mt-12"
             >
               <div
                 className={cn(
@@ -249,10 +253,44 @@ export function HomePage() {
                   <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'react-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
                     <LayoutTemplate className="w-5 h-5" />
                   </div>
-                  <span className="font-semibold">Frontend Foundation</span>
+                  <span className="font-semibold">React Foundation</span>
                 </div>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   A modern React + Vite + Tailwind structure. Perfect for rapid UI prototyping and visual experiments.
+                </p>
+              </div>
+              <div
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
+                  selectedTemplate === 'vue-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
+                )}
+                onClick={() => setSelectedTemplate('vue-starter')}
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'vue-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
+                    <Code className="w-5 h-5" />
+                  </div>
+                  <span className="font-semibold">Vue Framework</span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  The progressive JavaScript framework. Includes Vite and TypeScript setup for scalable apps.
+                </p>
+              </div>
+              <div
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
+                  selectedTemplate === 'svelte-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
+                )}
+                onClick={() => setSelectedTemplate('svelte-starter')}
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'svelte-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
+                    <FileCode className="w-5 h-5" />
+                  </div>
+                  <span className="font-semibold">Svelte Framework</span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Cybernetically enhanced web apps. Write less code with Svelte 4 + Vite + TypeScript.
                 </p>
               </div>
               <div
@@ -306,9 +344,9 @@ export function HomePage() {
                   disabled={isCreating}
                 />
               </div>
-              <Button
-                type="submit"
-                size="lg"
+              <Button 
+                type="submit" 
+                size="lg" 
                 className="h-14 px-8 bg-indigo-600 hover:bg-indigo-700 text-white font-medium min-w-[140px] shadow-lg shadow-indigo-500/25 transition-all hover:scale-105 rounded-2xl"
                 disabled={isCreating}
               >
@@ -384,7 +422,7 @@ export function HomePage() {
               <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <motion.div
+            <motion.div 
               variants={container}
               initial="hidden"
               animate="show"
@@ -392,7 +430,7 @@ export function HomePage() {
             >
               {/* New Project Card */}
               <motion.div variants={item} className="h-full">
-                <Card
+                <Card 
                   className="group relative border-dashed border-2 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all cursor-pointer flex flex-col items-center justify-center h-full min-h-[240px] bg-transparent"
                   onClick={handleCreateProject}
                 >
@@ -406,9 +444,9 @@ export function HomePage() {
               {/* Existing Projects */}
               <AnimatePresence>
                 {sessions.map((session, index) => (
-                  <ProjectCard
-                    key={session.id}
-                    session={session}
+                  <ProjectCard 
+                    key={session.id} 
+                    session={session} 
                     index={index}
                     onOpen={(id) => navigate(`/workspace/${id}`)}
                     onRename={openRenameDialog}
