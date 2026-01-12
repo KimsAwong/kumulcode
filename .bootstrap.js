@@ -81,7 +81,8 @@ function runSetupCommands() {
     "bun add react-syntax-highlighter@^15.5.0",
     "bun add @monaco-editor/react@^4.6.0",
     "bun add canvas-confetti@^1.9.0",
-    "bun add react-syntax-highlighter @types/react-syntax-highlighter"
+    "bun add react-syntax-highlighter @types/react-syntax-highlighter",
+    "bun add uuid"
 ];
     
     if (commands.length === 0) {
