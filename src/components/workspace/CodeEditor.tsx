@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import Editor, { DiffEditor, OnMount } from '@monaco-editor/react';
 import { useTheme } from '@/hooks/use-theme';
 import { Loader2, Wand2, Copy, Check, Code2, GitCompare } from 'lucide-react';
@@ -14,10 +14,38 @@ interface CodeEditorProps {
   onChange?: (value: string | undefined) => void;
   readOnly?: boolean;
 }
+// Helper for robust language detection
+const getLanguageFromFilename = (filename: string): string => {
+  const ext = filename.split('.').pop()?.toLowerCase();
+  switch (ext) {
+    case 'ts':
+    case 'tsx':
+      return 'typescript';
+    case 'js':
+    case 'jsx':
+      return 'javascript';
+    case 'css':
+      return 'css';
+    case 'json':
+      return 'json';
+    case 'html':
+    case 'vue':
+    case 'svelte':
+      return 'html'; // Monaco handles basic HTML/Script tags well enough for these
+    case 'md':
+      return 'markdown';
+    case 'py':
+      return 'python';
+    case 'go':
+      return 'go';
+    default:
+      return 'typescript';
+  }
+};
 export function CodeEditor({
   code,
   originalCode = '',
-  language = 'typescript',
+  language: propLanguage,
   filename,
   onChange,
   readOnly = false,
@@ -26,6 +54,11 @@ export function CodeEditor({
   const [viewMode, setViewMode] = useState<'code' | 'diff'>('code');
   const [isCopied, setIsCopied] = useState(false);
   const editorRef = useRef<any>(null);
+  // Determine language: use prop if provided, otherwise derive from filename
+  const language = useMemo(() => {
+    if (propLanguage && propLanguage !== 'typescript') return propLanguage;
+    return getLanguageFromFilename(filename);
+  }, [propLanguage, filename]);
   const handleEditorDidMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     // Configure editor settings
@@ -63,12 +96,13 @@ export function CodeEditor({
         <div className="flex items-center gap-2">
           <Code2 className="w-4 h-4 text-blue-400" />
           <span className="text-gray-200 font-medium">{filename}</span>
+          <span className="text-xs opacity-50 ml-1">({language})</span>
         </div>
         <div className="flex items-center gap-2">
-          <ToggleGroup 
-            type="single" 
-            value={viewMode} 
-            onValueChange={(v) => v && setViewMode(v as 'code' | 'diff')} 
+          <ToggleGroup
+            type="single"
+            value={viewMode}
+            onValueChange={(v) => v && setViewMode(v as 'code' | 'diff')}
             className="h-7 border border-white/10 rounded-md overflow-hidden"
           >
             <ToggleGroupItem value="code" size="sm" className="h-7 px-2 text-xs data-[state=on]:bg-blue-600 data-[state=on]:text-white hover:bg-white/5">

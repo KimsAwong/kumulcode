@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2 } from 'lucide-react';
+import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { FileExplorer } from './FileExplorer';
 import { CodeEditor } from './CodeEditor';
 import { SchemaViewer } from './SchemaViewer';
-import { useVirtualFS } from '@/lib/virtual-fs';
+import { useVirtualFS, type FileSystemItem } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import {
   SandpackProvider,
@@ -13,6 +14,7 @@ import {
   SandpackPreview,
   SandpackConsole,
   useSandpack,
+  type SandpackPredefinedTemplate,
 } from '@codesandbox/sandpack-react';
 import { buildFilePaths, getDependencies } from '@/lib/file-utils';
 import { useTheme } from '@/hooks/use-theme';
@@ -51,6 +53,35 @@ const PreviewStatus = () => {
     </div>
   );
 };
+// Helper to determine the correct Sandpack template
+const getSandpackTemplate = (
+  framework?: string,
+  files?: Record<string, FileSystemItem>
+): SandpackPredefinedTemplate => {
+  const fw = framework?.toLowerCase() || '';
+  if (fw.includes('vue')) return 'vite-vue-ts';
+  if (fw.includes('svelte')) return 'vite-svelte-ts';
+  if (fw.includes('react')) return 'vite-react-ts';
+  if (fw.includes('vanilla') || fw.includes('html')) return 'vite';
+  // Fallback: Detect based on file extensions
+  if (files) {
+    const fileNames = Object.values(files).map(f => f.name);
+    if (fileNames.some(n => n.endsWith('.vue'))) return 'vite-vue-ts';
+    if (fileNames.some(n => n.endsWith('.svelte'))) return 'vite-svelte-ts';
+  }
+  // Default to React
+  return 'vite-react-ts';
+};
+// Helper to get friendly name for the environment
+const getEnvironmentName = (template: SandpackPredefinedTemplate): string => {
+  switch (template) {
+    case 'vite-vue-ts': return 'Vue';
+    case 'vite-svelte-ts': return 'Svelte';
+    case 'vite-react-ts': return 'React';
+    case 'vite': return 'Vanilla';
+    default: return 'React';
+  }
+};
 interface PreviewPanelProps {
   onRefactor?: (prompt: string) => void;
 }
@@ -72,16 +103,28 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
   // Transform VFS to Sandpack format
   const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
   const dependencies = useMemo(() => getDependencies(files), [files]);
-  // Default dependencies to ensure React works
-  const allDependencies = useMemo(() => ({
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "lucide-react": "^0.344.0",
-    "clsx": "^2.1.0",
-    "tailwind-merge": "^2.2.1",
-    "tailwindcss-animate": "^1.0.7",
-    ...dependencies
-  }), [dependencies]);
+  // Determine template
+  const template = useMemo(() => 
+    getSandpackTemplate(appSchema?.techStack?.frontend?.framework, files),
+    [appSchema?.techStack?.frontend?.framework, files]
+  );
+  // Calculate dependencies based on template
+  const allDependencies = useMemo(() => {
+    const baseDeps = { ...dependencies };
+    // Only add React defaults if we are in a React environment
+    if (template === 'vite-react-ts') {
+      return {
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "lucide-react": "^0.344.0",
+        "clsx": "^2.1.0",
+        "tailwind-merge": "^2.2.1",
+        "tailwindcss-animate": "^1.0.7",
+        ...baseDeps
+      };
+    }
+    return baseDeps;
+  }, [dependencies, template]);
   const hasFiles = Object.keys(sandpackFiles).length > 0;
   // Handle manual code edits
   const handleFileChange = (value: string | undefined) => {
@@ -129,8 +172,8 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
         : { width: 1024, height: 768 };
     }
     // Mobile
-    return orientation === 'portrait'
-      ? { width: 375, height: 667 }
+    return orientation === 'portrait' 
+      ? { width: 375, height: 667 } 
       : { width: 667, height: 375 };
   };
   const dimensions = getPreviewDimensions();
@@ -159,31 +202,38 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                 Saving...
               </div>
             )}
+            {/* Environment Badge */}
+            {activeTab === 'preview' && hasFiles && (
+              <Badge variant="outline" className="h-7 gap-1.5 font-normal bg-background/50">
+                <Layers className="w-3.5 h-3.5 text-muted-foreground" />
+                {getEnvironmentName(template)}
+              </Badge>
+            )}
             {/* Responsive Toolbar - Only visible in Preview mode */}
             {activeTab === 'preview' && (
               <>
                 <div className="flex items-center bg-background border rounded-md p-0.5">
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className={cn("h-6 w-6 rounded-sm", viewport === 'desktop' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('desktop')}
                     title="Desktop View"
                   >
                     <Monitor className="w-3.5 h-3.5" />
                   </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className={cn("h-6 w-6 rounded-sm", viewport === 'tablet' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('tablet')}
                     title="Tablet View"
                   >
                     <Tablet className="w-3.5 h-3.5" />
                   </Button>
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className={cn("h-6 w-6 rounded-sm", viewport === 'mobile' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('mobile')}
                     title="Mobile View"
@@ -192,9 +242,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   </Button>
                 </div>
                 {viewport !== 'desktop' && (
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className="h-7 w-7 rounded-sm"
                     onClick={toggleOrientation}
                     title="Rotate Device"
@@ -237,8 +287,8 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
         <TabsContent value="preview" className="flex-1 m-0 relative bg-zinc-900 h-full overflow-hidden flex flex-col data-[state=inactive]:hidden">
           {hasFiles ? (
             <SandpackProvider
-              key={key}
-              template="vite-react-ts"
+              key={`${key}-${template}`} // Remount when template changes
+              template={template}
               theme={isDark ? "dark" : "light"}
               files={sandpackFiles}
               customSetup={{
@@ -321,7 +371,6 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   <CodeEditor
                     code={selectedFile.content || ''}
                     originalCode={originalCode}
-                    language={selectedFile.name.endsWith('.css') ? 'css' : selectedFile.name.endsWith('.json') ? 'json' : 'typescript'}
                     filename={selectedFile.name}
                     onChange={handleFileChange}
                   />
