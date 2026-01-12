@@ -1,11 +1,15 @@
 import React, { useRef, useState, useMemo } from 'react';
 import Editor, { DiffEditor, OnMount } from '@monaco-editor/react';
 import { useTheme } from '@/hooks/use-theme';
-import { Loader2, Wand2, Copy, Check, Code2, GitCompare } from 'lucide-react';
+import { Loader2, Wand2, Copy, Check, Code2, GitCompare, BookPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useVirtualFS } from '@/lib/virtual-fs';
+import { chatService } from '@/lib/chat';
+import { SavePatternDialog } from './SavePatternDialog';
+import type { Pattern } from '../../../worker/types';
 interface CodeEditorProps {
   code: string;
   originalCode?: string;
@@ -54,6 +58,11 @@ export function CodeEditor({
   const [viewMode, setViewMode] = useState<'code' | 'diff'>('code');
   const [isCopied, setIsCopied] = useState(false);
   const editorRef = useRef<any>(null);
+  // Save Pattern State
+  const [isSavePatternOpen, setIsSavePatternOpen] = useState(false);
+  const [selectedCode, setSelectedCode] = useState('');
+  const knowledgeBase = useVirtualFS(s => s.knowledgeBase);
+  const setKnowledgeBase = useVirtualFS(s => s.setKnowledgeBase);
   // Determine language: use prop if provided, otherwise derive from filename
   const language = useMemo(() => {
     if (propLanguage && propLanguage !== 'typescript') return propLanguage;
@@ -89,6 +98,36 @@ export function CodeEditor({
     toast.success('Code copied to clipboard');
     setTimeout(() => setIsCopied(false), 2000);
   };
+  const handleSavePatternClick = () => {
+    if (!editorRef.current) return;
+    const selection = editorRef.current.getSelection();
+    const model = editorRef.current.getModel();
+    if (!selection || !model) return;
+    const text = model.getValueInRange(selection);
+    if (!text.trim()) {
+      toast.warning("Please select some code to save as a pattern.");
+      return;
+    }
+    setSelectedCode(text);
+    setIsSavePatternOpen(true);
+  };
+  const handleSavePattern = async (pattern: Pattern) => {
+    try {
+      const updatedKB = {
+        ...knowledgeBase,
+        patterns: [...(knowledgeBase?.patterns || []), pattern],
+        repositories: knowledgeBase?.repositories || []
+      };
+      // Persist to backend
+      await chatService.updateKnowledgeBase(updatedKB);
+      // Update local store
+      setKnowledgeBase(updatedKB);
+      toast.success("Pattern saved to Knowledge Base");
+    } catch (error) {
+      console.error("Failed to save pattern:", error);
+      toast.error("Failed to save pattern");
+    }
+  };
   return (
     <div className="h-full flex flex-col bg-[#1e1e1e]">
       {/* Editor Toolbar */}
@@ -113,6 +152,16 @@ export function CodeEditor({
             </ToggleGroupItem>
           </ToggleGroup>
           <div className="h-4 w-px bg-white/10 mx-1" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 hover:bg-white/10 text-muted-foreground hover:text-white"
+            onClick={handleSavePatternClick}
+            title="Save Selection as Pattern"
+            disabled={readOnly || viewMode === 'diff'}
+          >
+            <BookPlus className="w-3.5 h-3.5" />
+          </Button>
           <Button
             variant="ghost"
             size="icon"
@@ -182,6 +231,12 @@ export function CodeEditor({
           />
         )}
       </div>
+      <SavePatternDialog
+        open={isSavePatternOpen}
+        onOpenChange={setIsSavePatternOpen}
+        code={selectedCode}
+        onSave={handleSavePattern}
+      />
     </div>
   );
 }

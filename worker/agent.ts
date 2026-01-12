@@ -1,6 +1,6 @@
 import { Agent } from 'agents';
 import type { Env } from './core-utils';
-import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings, Migration } from './types';
+import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings, Migration, KnowledgeBase } from './types';
 import { ChatHandler } from './chat';
 import { API_RESPONSES } from './config';
 import { createMessage, createStreamResponse, createEncoder } from './utils';
@@ -138,7 +138,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
     const appliedMigrationIds = initialSchemaVersion.appliedMigrations || [];
     const currentSchemaVersion = initialSchemaVersion.currentVersion || "0.0.0";
     // Filter and sort applicable migrations
-    const migrationsToApply = ALL_MIGRATIONS.filter(migration => 
+    const migrationsToApply = ALL_MIGRATIONS.filter(migration =>
       !appliedMigrationIds.includes(migration.id) &&
       this.isVersionOlder(currentSchemaVersion, migration.fromVersion) &&
       !this.isVersionOlder(CURRENT_SCHEMA_VERSION, migration.toVersion) // Don't apply future migrations
@@ -293,6 +293,9 @@ export class ChatAgent extends Agent<Env, ChatState> {
       }
       if (method === 'POST' && url.pathname === '/pin') {
         return this.handleTogglePin(await request.json());
+      }
+      if (method === 'POST' && url.pathname === '/knowledge') {
+        return this.handleUpdateKnowledgeBase(await request.json());
       }
       return Response.json({
         success: false,
@@ -532,7 +535,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
     // Log system message to inform AI of the manual override
     const targetNames = schema.targets?.map(t => t.name).join(', ') || 'None';
     const constraintCount = schema.constraints?.length || 0;
-    const systemMsg = createMessage('system', 
+    const systemMsg = createMessage('system',
       `User manually updated the App Schema.\nTargets: ${targetNames}\nConstraints: ${constraintCount} defined.\n\nYou must respect these new settings in future generations.`
     );
     this.setState({
@@ -582,6 +585,14 @@ export class ChatAgent extends Agent<Env, ChatState> {
       currentPinned = currentPinned.filter(id => id !== fileId);
     }
     this.setState({ ...this.state, pinnedFileIds: currentPinned });
+    return Response.json({ success: true, data: this.state });
+  }
+  private handleUpdateKnowledgeBase(body: { knowledgeBase: KnowledgeBase }): Response {
+    const { knowledgeBase } = body;
+    if (!knowledgeBase) {
+      return Response.json({ success: false, error: 'Knowledge Base data is required' }, { status: 400 });
+    }
+    this.setState({ ...this.state, knowledgeBase });
     return Response.json({ success: true, data: this.state });
   }
 }

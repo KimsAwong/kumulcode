@@ -75,6 +75,28 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
         }
     });
     /**
+     * Update Knowledge Base directly
+     * POST /api/sessions/:sessionId/knowledge
+     */
+    app.post('/api/sessions/:sessionId/knowledge', async (c) => {
+        try {
+            const sessionId = c.req.param('sessionId');
+            const body = await c.req.json();
+            // Forward to agent via internal request
+            const agent = await getAgentByName<Env, ChatAgent>(c.env.CHAT_AGENT, sessionId);
+            const response = await agent.fetch(new Request('http://internal/knowledge', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            }));
+            const result = await response.json();
+            return c.json(result as any, response.status as any);
+        } catch (error) {
+            console.error('Failed to update knowledge base:', error);
+            return c.json({ success: false, error: 'Failed to update knowledge base' }, { status: 500 });
+        }
+    });
+    /**
      * List all chat sessions
      * GET /api/sessions
      */
@@ -116,7 +138,7 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
                     const truncated = cleanMessage.length > 40
                         ? cleanMessage.slice(0, 37) + '...'
                         : cleanMessage;
-                    sessionTitle = `${truncated} • ${dateTime}`;
+                    sessionTitle = `${truncated} ��� ${dateTime}`;
                 } else {
                     sessionTitle = `Chat ${dateTime}`;
                 }
@@ -279,5 +301,5 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
     });
     // Example route - you can remove this
     app.get('/api/test', (c) => c.json({ success: true, data: { name: 'this works' }}));
-    // ���� AI Extension Point: Add more custom routes here
+    //  AI Extension Point: Add more custom routes here
 }

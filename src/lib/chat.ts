@@ -1,4 +1,4 @@
-import type { Message, ChatState, ToolCall, WeatherResult, MCPResult, ErrorResult, SessionInfo, FileSystemItem, SafetySettings, AppSchema } from '../../worker/types';
+import type { Message, ChatState, ToolCall, WeatherResult, MCPResult, ErrorResult, SessionInfo, FileSystemItem, SafetySettings, AppSchema, KnowledgeBase } from '../../worker/types';
 export interface ChatResponse {
   success: boolean;
   data?: ChatState;
@@ -175,6 +175,22 @@ class ChatService {
     } catch (error) {
       console.error('Failed to toggle pin:', error);
       return { success: false, error: 'Failed to toggle pin' };
+    }
+  }
+  async updateKnowledgeBase(knowledgeBase: KnowledgeBase): Promise<ChatResponse> {
+    try {
+      const response = await fetch(`/api/sessions/${this.sessionId}/knowledge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ knowledgeBase })
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Failed to update knowledge base:', error);
+      return { success: false, error: 'Failed to update knowledge base' };
     }
   }
   getSessionId(): string {

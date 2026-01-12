@@ -1,18 +1,22 @@
 import React, { useState } from 'react';
-import { BookOpen, Github, Search, Plus, Trash2, ExternalLink, Code, Layers, Shield, AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
+import { BookOpen, Github, Search, Plus, Trash2, ExternalLink, Code, Layers, Shield, AlertTriangle, CheckCircle2, Loader2, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { CodeBlock } from '@/components/ui/code-block';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import type { Pattern } from '../../../worker/types';
 export function KnowledgePanel() {
   const knowledgeBase = useVirtualFS(s => s.knowledgeBase);
   const [repoUrl, setRepoUrl] = useState('');
   const [isLearning, setIsLearning] = useState(false);
+  const [previewPattern, setPreviewPattern] = useState<Pattern | null>(null);
   const handleLearn = () => {
     if (!repoUrl.trim()) return;
     setIsLearning(true);
@@ -30,6 +34,7 @@ export function KnowledgePanel() {
   const handleApplyPattern = (patternName: string) => {
     const prompt = `Apply the "${patternName}" pattern to the current project. Adapt it to our tech stack.`;
     window.dispatchEvent(new CustomEvent('aether-trigger-message', { detail: prompt }));
+    setPreviewPattern(null);
   };
   const getLicenseColor = (type: string) => {
     const t = type.toLowerCase();
@@ -52,8 +57,8 @@ export function KnowledgePanel() {
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Github className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input 
-              placeholder="https://github.com/owner/repo" 
+            <Input
+              placeholder="https://github.com/owner/repo"
               className="pl-9 bg-background"
               value={repoUrl}
               onChange={(e) => setRepoUrl(e.target.value)}
@@ -91,15 +96,26 @@ export function KnowledgePanel() {
                           {pattern.description}
                         </CardDescription>
                       </div>
-                      <Button 
-                        size="sm" 
-                        variant="ghost" 
-                        className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => handleApplyPattern(pattern.name)}
-                        title="Apply Pattern"
-                      >
-                        <Layers className="w-4 h-4 text-indigo-500" />
-                      </Button>
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          onClick={() => setPreviewPattern(pattern)}
+                          title="View Code"
+                        >
+                          <Eye className="w-4 h-4 text-muted-foreground" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          onClick={() => handleApplyPattern(pattern.name)}
+                          title="Apply Pattern"
+                        >
+                          <Layers className="w-4 h-4 text-indigo-500" />
+                        </Button>
+                      </div>
                     </div>
                   </CardHeader>
                   <CardContent className="pb-3">
@@ -115,9 +131,9 @@ export function KnowledgePanel() {
                         </span>
                       ))}
                     </div>
-                    <a 
-                      href={pattern.sourceRepo} 
-                      target="_blank" 
+                    <a
+                      href={pattern.sourceRepo}
+                      target="_blank"
                       rel="noopener noreferrer"
                       className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1"
                     >
@@ -169,10 +185,10 @@ export function KnowledgePanel() {
                           // Simple deterministic color generation
                           const colors = ['bg-blue-500', 'bg-yellow-500', 'bg-red-500', 'bg-green-500', 'bg-purple-500'];
                           return (
-                            <div 
-                              key={lang} 
-                              className={colors[idx % colors.length]} 
-                              style={{ width: `${percent}%` }} 
+                            <div
+                              key={lang}
+                              className={colors[idx % colors.length]}
+                              style={{ width: `${percent}%` }}
                               title={`${lang}: ${percent.toFixed(1)}%`}
                             />
                           );
@@ -201,6 +217,43 @@ export function KnowledgePanel() {
           </ScrollArea>
         </TabsContent>
       </Tabs>
+      {/* Pattern Preview Dialog */}
+      <Dialog open={!!previewPattern} onOpenChange={(open) => !open && setPreviewPattern(null)}>
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {previewPattern?.name}
+              <Badge variant="outline" className="text-xs font-normal capitalize">
+                {previewPattern?.category}
+              </Badge>
+            </DialogTitle>
+            <DialogDescription>
+              {previewPattern?.description}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex-1 overflow-hidden border rounded-md">
+            <ScrollArea className="h-full">
+              <CodeBlock
+                code={previewPattern?.content || ''}
+                language="typescript"
+                showLineNumbers={true}
+              />
+            </ScrollArea>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setPreviewPattern(null)}>
+              Close
+            </Button>
+            <Button
+              onClick={() => previewPattern && handleApplyPattern(previewPattern.name)}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              <Layers className="w-4 h-4 mr-2" />
+              Apply Pattern
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
