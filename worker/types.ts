@@ -98,6 +98,26 @@ export interface TechStack {
     deployment: string;
   };
 }
+// --- New Schema Fields for Phase 56 ---
+export interface PlatformTarget {
+  name: 'web' | 'ios' | 'android' | 'desktop' | 'api';
+  framework?: string; // e.g., 'React', 'React Native', 'Electron'
+  language?: string; // e.g., 'TypeScript', 'Swift', 'Kotlin'
+}
+export interface AuthRule {
+  role: string;
+  permissions: string[];
+}
+export interface AuthConfig {
+  provider: string; // e.g., 'Supabase', 'Firebase', 'Custom'
+  strategy: string; // e.g., 'JWT', 'Session', 'OAuth'
+  roles: AuthRule[];
+}
+export interface ProjectConstraint {
+  type: 'technical' | 'business' | 'security';
+  description: string;
+  severity: 'warning' | 'error';
+}
 // --- Migration Types ---
 export interface SchemaVersion {
   currentVersion: string; // e.g., "1.0.0" (semver)
@@ -114,6 +134,10 @@ export interface AppSchema {
   pipelineStatus?: PipelineStatus;
   lastUpdated?: number;
   techStack: TechStack;
+  // New Fields
+  targets: PlatformTarget[];
+  auth?: AuthConfig;
+  constraints: ProjectConstraint[];
   navigation: {
     routes: SchemaRoute[];
   };

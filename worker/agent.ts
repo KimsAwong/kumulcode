@@ -65,6 +65,10 @@ export class ChatAgent extends Agent<Env, ChatState> {
           deployment: 'Wrangler'
         }
       },
+      // Default targets and constraints
+      targets: [{ name: 'web', framework: 'React', language: 'TypeScript' }],
+      constraints: [],
+      auth: undefined,
       navigation: { routes: [] },
       components: [],
       backend: { endpoints: [] },
@@ -192,11 +196,22 @@ export class ChatAgent extends Agent<Env, ChatState> {
     // Schema Migration: Ensure techStack exists
     if (!this.state.appSchema) {
       updates.appSchema = this.initialState.appSchema;
-    } else if (!this.state.appSchema.techStack) {
-      updates.appSchema = {
-        ...this.state.appSchema,
-        techStack: this.initialState.appSchema!.techStack
-      };
+    } else {
+      // Ensure new fields exist in old schemas
+      const currentSchema = this.state.appSchema;
+      const schemaUpdates: Partial<AppSchema> = {};
+      if (!currentSchema.techStack) {
+        schemaUpdates.techStack = this.initialState.appSchema!.techStack;
+      }
+      if (!currentSchema.targets) {
+        schemaUpdates.targets = [{ name: 'web', framework: 'React', language: 'TypeScript' }];
+      }
+      if (!currentSchema.constraints) {
+        schemaUpdates.constraints = [];
+      }
+      if (Object.keys(schemaUpdates).length > 0) {
+        updates.appSchema = { ...currentSchema, ...schemaUpdates };
+      }
     }
     if (!this.state.snapshots) updates.snapshots = [];
     if (this.state.customInstructions === undefined) updates.customInstructions = '';
@@ -366,7 +381,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
             let errorMessage = 'Sorry, I encountered an error processing your request.';
             // AI Gateway Configuration Error Handling
             if (error?.status === 400 && (JSON.stringify(error).includes("Please configure AI Gateway") || error?.message?.includes("Please configure AI Gateway"))) {
-                errorMessage = "⚠��� **Configuration Error**: Cloudflare AI Gateway is not configured correctly.\n\nPlease ensure `CF_AI_BASE_URL` and `CF_AI_API_KEY` are set in your worker settings or `.dev.vars` file.";
+                errorMessage = "⚠️ **Configuration Error**: Cloudflare AI Gateway is not configured correctly.\n\nPlease ensure `CF_AI_BASE_URL` and `CF_AI_API_KEY` are set in your worker settings or `.dev.vars` file.";
             }
             try {
               writer.write(encoder.encode(errorMessage));

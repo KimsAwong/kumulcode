@@ -295,6 +295,8 @@ const REACT_STARTER_SCHEMA: AppSchema = {
       deployment: "Manual"
     }
   },
+  targets: [{ name: 'web', framework: 'React', language: 'TypeScript' }],
+  constraints: [],
   navigation: {
     routes: [
       {
@@ -588,7 +590,7 @@ function Dashboard() {
             <UserIcon className="w-4 h-4" />
             {user?.name}
           </div>
-          <button 
+          <button
             onClick={() => signOut()}
             className="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
           >
@@ -714,6 +716,16 @@ const SAAS_STARTER_SCHEMA: AppSchema = {
       deployment: "Automated"
     }
   },
+  targets: [{ name: 'web', framework: 'React', language: 'TypeScript' }],
+  auth: {
+    provider: 'Custom',
+    strategy: 'Context API',
+    roles: [
+      { role: 'admin', permissions: ['read:all', 'write:all'] },
+      { role: 'user', permissions: ['read:own', 'write:own'] }
+    ]
+  },
+  constraints: [],
   navigation: {
     routes: [
       { path: "/", component: "Dashboard", label: "Dashboard", exact: true },
@@ -1032,7 +1044,7 @@ export * from './Button';`
     content: `import React from 'react';
 export const Button = ({ children, onClick }: { children: React.ReactNode, onClick?: () => void }) => {
   return (
-    <button 
+    <button
       onClick={onClick}
       style={{ padding: '8px 16px', background: 'blue', color: 'white', borderRadius: '4px' }}
     >
@@ -1076,6 +1088,14 @@ const MONOREPO_STARTER_SCHEMA: AppSchema = {
       deployment: "Automated"
     }
   },
+  targets: [
+    { name: 'web', framework: 'React', language: 'TypeScript' },
+    { name: 'android', framework: 'React Native', language: 'TypeScript' },
+    { name: 'ios', framework: 'React Native', language: 'TypeScript' },
+    { name: 'desktop', framework: 'Electron', language: 'JavaScript' },
+    { name: 'api', framework: 'Express', language: 'JavaScript' }
+  ],
+  constraints: [],
   navigation: {
     routes: []
   },
@@ -1249,6 +1269,8 @@ const VUE_STARTER_SCHEMA: AppSchema = {
       deployment: "Manual"
     }
   },
+  targets: [{ name: 'web', framework: 'Vue', language: 'TypeScript' }],
+  constraints: [],
   navigation: { routes: [] },
   components: [
     { name: "App", description: "Root Vue component", path: "src/App.vue" }
@@ -1422,6 +1444,8 @@ const SVELTE_STARTER_SCHEMA: AppSchema = {
       deployment: "Manual"
     }
   },
+  targets: [{ name: 'web', framework: 'Svelte', language: 'TypeScript' }],
+  constraints: [],
   navigation: { routes: [] },
   components: [
     { name: "App", description: "Root Svelte component", path: "src/App.svelte" }

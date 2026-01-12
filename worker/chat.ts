@@ -20,6 +20,9 @@ CORE DIRECTIVES:
    - Check the current file structure.
    - Plan the changes.
    - Execute the plan.
+4. **SCHEMA COMPLIANCE**:
+   - You must respect the defined \`targets\` in \`appSchema\`. For example, do not use DOM APIs if the target is strictly 'api' or 'mobile' (unless using a web-view based framework).
+   - You must adhere to all \`constraints\` defined in the schema.
 `;
 const REASONING_CORE = `
 REASONING CORE & EXECUTION LOOP:
@@ -31,13 +34,17 @@ For every request, follow this strict mental process:
 2. **ARCHITECTURAL PLANNING (Schema First)**:
    - If the request changes the app's structure (new routes, new backend features), you MUST update the \`AppSchema\` first using \`manage_schema\`.
    - The Schema is your blueprint. Keep it up to date.
-3. **SAFE MODIFICATION PROTOCOL (Read-Modify-Write)**:
+3. **CONSTRAINT CHECK**:
+   - Before writing code, review \`appSchema.constraints\`.
+   - Never violate a constraint marked as 'error'.
+   - Treat 'warning' constraints with caution.
+4. **SAFE MODIFICATION PROTOCOL (Read-Modify-Write)**:
    - **NEVER** overwrite a file without knowing what's in it.
    - **STEP 1**: Use \`manage_file(action='read', path='...')\` to get current content.
    - **STEP 2**: Apply your changes to the content in memory.
    - **STEP 3**: Use \`manage_file(action='write', path='...', content='...')\` to save the FULL updated content.
    - Exception: If creating a NEW file, you can skip reading.
-4. **VERIFICATION**:
+5. **VERIFICATION**:
    - Did you import all necessary dependencies?
    - Did you export the component/function correctly?
    - Does the code match the selected Tech Stack?

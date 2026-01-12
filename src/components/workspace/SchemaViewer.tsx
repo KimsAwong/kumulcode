@@ -6,7 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Database, Layout, Server, Box, Activity, Code, Cloud, Cpu, RefreshCw, CheckCircle2, Circle, ArrowRight, RotateCcw } from 'lucide-react';
+import { 
+  Database, Layout, Server, Box, Activity, Code, Cloud, Cpu, RefreshCw, 
+  CheckCircle2, Circle, ArrowRight, RotateCcw, Globe, Smartphone, Monitor, 
+  Shield, AlertTriangle, Lock, Key
+} from 'lucide-react';
 import type { AppSchema, TechStack } from '../../../worker/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -88,17 +92,17 @@ Please update the schema and regenerate the code accordingly.`;
           </div>
           {hasChanges && (
             <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
+              <Button 
+                size="sm" 
+                variant="outline" 
                 onClick={handleReset}
                 disabled={isRefactoring}
                 title="Reset changes"
               >
                 <RotateCcw className="w-4 h-4" />
               </Button>
-              <Button
-                size="sm"
+              <Button 
+                size="sm" 
                 onClick={handleRefactor}
                 disabled={isRefactoring}
                 className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
@@ -138,6 +142,126 @@ Please update the schema and regenerate the code accordingly.`;
       </div>
       <ScrollArea className="flex-1 p-4">
         <div className="grid gap-6 max-w-5xl mx-auto pb-8">
+          {/* Target Platforms */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <Globe className="w-5 h-5 text-blue-500" />
+                <CardTitle className="text-base">Target Platforms</CardTitle>
+              </div>
+              <CardDescription>Supported environments for this application</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex flex-wrap gap-4">
+                {schema.targets?.map((target, idx) => (
+                  <div key={idx} className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors min-w-[200px]">
+                    <div className="p-2 rounded-md bg-muted">
+                      {target.name === 'web' && <Globe className="w-5 h-5 text-blue-500" />}
+                      {target.name === 'ios' && <Smartphone className="w-5 h-5 text-gray-500" />}
+                      {target.name === 'android' && <Smartphone className="w-5 h-5 text-green-500" />}
+                      {target.name === 'desktop' && <Monitor className="w-5 h-5 text-purple-500" />}
+                      {target.name === 'api' && <Server className="w-5 h-5 text-orange-500" />}
+                    </div>
+                    <div>
+                      <div className="font-medium capitalize">{target.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {target.framework} • {target.language}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {(!schema.targets || schema.targets.length === 0) && (
+                  <p className="text-sm text-muted-foreground italic">No targets defined.</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+          {/* Authentication & Roles */}
+          <Card>
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <Shield className="w-5 h-5 text-green-500" />
+                <CardTitle className="text-base">Authentication & Authorization</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {schema.auth ? (
+                <div className="space-y-4">
+                  <div className="flex gap-4">
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted/50 border text-sm">
+                      <Lock className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-muted-foreground">Provider:</span>
+                      <span className="font-medium">{schema.auth.provider}</span>
+                    </div>
+                    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-muted/50 border text-sm">
+                      <Key className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-muted-foreground">Strategy:</span>
+                      <span className="font-medium">{schema.auth.strategy}</span>
+                    </div>
+                  </div>
+                  <div className="border rounded-md overflow-hidden">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/50">
+                        <tr>
+                          <th className="px-4 py-2 text-left font-medium text-muted-foreground">Role</th>
+                          <th className="px-4 py-2 text-left font-medium text-muted-foreground">Permissions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {schema.auth.roles.map((role, idx) => (
+                          <tr key={idx} className="bg-card">
+                            <td className="px-4 py-2 font-medium">{role.role}</td>
+                            <td className="px-4 py-2">
+                              <div className="flex flex-wrap gap-1">
+                                {role.permissions.map((perm, pIdx) => (
+                                  <Badge key={pIdx} variant="secondary" className="text-[10px] font-normal">
+                                    {perm}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground italic">No authentication configured.</p>
+              )}
+            </CardContent>
+          </Card>
+          {/* Architectural Constraints */}
+          <Card className="border-red-500/10 bg-red-500/5">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-red-500" />
+                <CardTitle className="text-base">Architectural Constraints</CardTitle>
+              </div>
+              <CardDescription>Explicit limitations and rules for this project</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {schema.constraints?.map((constraint, idx) => (
+                  <div key={idx} className="flex items-start gap-3 p-3 rounded-md border bg-background/50">
+                    <Badge 
+                      variant={constraint.severity === 'error' ? 'destructive' : 'secondary'}
+                      className="uppercase text-[10px] tracking-wider"
+                    >
+                      {constraint.severity}
+                    </Badge>
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-medium capitalize">{constraint.type} Constraint</div>
+                      <p className="text-sm text-muted-foreground">{constraint.description}</p>
+                    </div>
+                  </div>
+                ))}
+                {(!schema.constraints || schema.constraints.length === 0) && (
+                  <p className="text-sm text-muted-foreground italic">No constraints defined.</p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
           {/* Tech Stack Configuration */}
           <Card className="border-indigo-500/20 bg-indigo-500/5">
             <CardHeader className="pb-3">
@@ -430,8 +554,8 @@ Please update the schema and regenerate the code accordingly.`;
             </CardHeader>
             <CardContent>
               <div className="rounded-md overflow-hidden border">
-                <SyntaxHighlighter
-                  language="json"
+                <SyntaxHighlighter 
+                  language="json" 
                   style={vscDarkPlus}
                   customStyle={{ margin: 0, padding: '1rem', fontSize: '0.8rem' }}
                 >
