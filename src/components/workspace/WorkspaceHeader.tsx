@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText, Keyboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -195,6 +195,15 @@ export function WorkspaceHeader({
         >
           <Info className="w-3.5 h-3.5" />
           <span className="hidden sm:inline text-xs">Info</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-2 text-muted-foreground hover:text-foreground"
+          onClick={() => window.dispatchEvent(new CustomEvent('open-shortcuts'))}
+          title="Keyboard Shortcuts"
+        >
+          <Keyboard className="w-3.5 h-3.5" />
         </Button>
         <Button
           variant="ghost"

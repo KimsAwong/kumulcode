@@ -2,6 +2,7 @@ import React from "react";
 import { SidebarProvider, SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { CommandPalette } from "@/components/CommandPalette";
+import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 type AppLayoutProps = {
   children: React.ReactNode;
   container?: boolean;
@@ -13,6 +14,7 @@ export function AppLayout({ children, container = false, className, contentClass
     <SidebarProvider defaultOpen={false}>
       <AppSidebar />
       <CommandPalette />
+      <ShortcutsDialog />
       <SidebarInset className={className}>
         <div className="absolute left-2 top-2 z-20">
           <SidebarTrigger />

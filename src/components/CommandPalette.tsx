@@ -16,8 +16,7 @@ import {
   Sun,
   Plus,
   FileText,
-  Laptop,
-  Search
+  Keyboard
 } from 'lucide-react';
 import { useTheme } from '@/hooks/use-theme';
 import { chatService } from '@/lib/chat';
@@ -72,6 +71,10 @@ export function CommandPalette() {
           <CommandItem onSelect={() => runCommand(() => toggleTheme())}>
             {isDark ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
             <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+          </CommandItem>
+          <CommandItem onSelect={() => runCommand(() => window.dispatchEvent(new CustomEvent('open-shortcuts')))}>
+            <Keyboard className="mr-2 h-4 w-4" />
+            <span>Keyboard Shortcuts</span>
           </CommandItem>
         </CommandGroup>
         <CommandSeparator />
