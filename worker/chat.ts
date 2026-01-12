@@ -129,15 +129,15 @@ export class ChatHandler {
       return { content: 'I apologize, but I encountered an issue processing your request.' };
     }
     if (!responseMessage.tool_calls) {
-      return { 
-        content: responseMessage.content || 'I apologize, but I encountered an issue.' 
+      return {
+        content: responseMessage.content || 'I apologize, but I encountered an issue.'
       };
     }
     const { executedTools, newSchema } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema);
     const finalResponse = await this.generateToolResponse(
-      message,
-      conversationHistory,
-      responseMessage.tool_calls,
+      message, 
+      conversationHistory, 
+      responseMessage.tool_calls, 
       executedTools,
       newSchema || appSchema
     );
@@ -222,11 +222,11 @@ export class ChatHandler {
    * Build conversation messages for OpenAI API
    */
   private buildConversationMessages(
-    userMessage: string, 
+    userMessage: string,
     history: Message[],
     appSchema?: AppSchema
   ): ChatCompletionMessageParam[] {
-    const schemaContext = appSchema 
+    const schemaContext = appSchema
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
     const systemMessage: ChatCompletionMessageParam = {
@@ -238,6 +238,32 @@ CRITICAL WORKFLOW - SCHEMA FIRST:
 2. Before writing any code, you MUST plan or update the architecture using 'manage_schema'.
 3. The schema defines routes, components, backend endpoints, and database models.
 4. Always keep the schema in sync with the file system.
+ARCHITECTURAL STANDARDS:
+1. **Folder Structure**:
+   - \`src/components/ui\`: Primitive UI components (buttons, inputs, cards). Use shadcn/ui patterns.
+   - \`src/components\`: Feature-specific components (e.g., \`UserProfile.tsx\`, \`DashboardChart.tsx\`).
+   - \`src/pages\`: Page components corresponding to routes.
+   - \`src/hooks\`: Custom React hooks (e.g., \`use-theme.ts\`, \`use-mobile.tsx\`).
+   - \`src/lib\`: Utilities, API clients, and helper functions.
+   - \`src/types\`: TypeScript interfaces and types.
+2. **Component Rules**:
+   - Use **Functional Components** with named exports: \`export function MyComponent() { ... }\`.
+   - Use **Lucide React** for icons: \`import { Home, User } from 'lucide-react';\`.
+   - Ensure all components are typed properly with TypeScript.
+   - Use \`cn()\` utility for class merging.
+3. **Styling Strategy**:
+   - **Mobile-First**: Write classes for mobile first, then add breakpoints (e.g., \`p-4 md:p-6 lg:p-8\`).
+   - **Semantic Colors**: Use theme variables (\`bg-background\`, \`text-foreground\`, \`border-border\`) instead of hardcoded hex values.
+   - **Tailwind CSS**: Use utility classes for everything. Avoid custom CSS files unless absolutely necessary for complex animations.
+4. **Layout Decisions**:
+   - **Root Container**: For main page content, ALWAYS use this wrapper pattern:
+     \`\`\`tsx
+     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 md:py-10 lg:py-12">
+       {/* content */}
+     </div>
+     \`\`\`
+   - **Responsive Grids**: Use \`grid-cols-1 md:grid-cols-2 lg:grid-cols-3\` for card layouts.
+   - **Spacing**: Use consistent spacing scales (space-y-4, gap-6, etc.).
 GUIDELINES:
 1. Use 'manage_file' with action='write' to create files.
 2. Use 'manage_schema' to plan the app structure.
@@ -246,7 +272,7 @@ GUIDELINES:
 5. Use Tailwind CSS for styling (already configured).
 6. Be concise in your explanations but thorough in your code.
 7. If you need to see the current files, use 'manage_file' with action='list'.
-8. CRITICAL: Before modifying an existing file, ALWAYS use 'manage_file' with action='read' to get its current content.
+8. **CRITICAL**: Before modifying an existing file, ALWAYS use 'manage_file' with action='read' to get its current content. This prevents overwriting code you haven't seen.
 ${schemaContext}
 CURRENT ENVIRONMENT:
 - React 18 + Vite
