@@ -13,6 +13,7 @@ import { ProjectRulesSheet } from './ProjectRulesSheet';
 import { usePresence } from '@/lib/presence';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import type { AppSchema } from '../../../worker/types';
 interface WorkspaceHeaderProps {
   title: string;
   onRename: (newTitle: string) => Promise<void>;
@@ -21,6 +22,7 @@ interface WorkspaceHeaderProps {
   customInstructions?: string;
   onUpdateSettings?: (instructions: string) => Promise<void>;
   onDeploy?: () => void;
+  appSchema?: AppSchema;
 }
 export function WorkspaceHeader({
   title,
@@ -29,7 +31,8 @@ export function WorkspaceHeader({
   isSaving,
   customInstructions = '',
   onUpdateSettings,
-  onDeploy
+  onDeploy,
+  appSchema
 }: WorkspaceHeaderProps) {
   const { projectId } = useParams();
   const [isEditing, setIsEditing] = useState(false);
@@ -249,12 +252,13 @@ export function WorkspaceHeader({
         </Button>
         <ThemeToggle className="relative top-0 right-0" />
       </div>
-      <ProjectInfoDialog 
-        open={isInfoOpen} 
-        onOpenChange={setIsInfoOpen} 
-        title={title} 
+      <ProjectInfoDialog
+        open={isInfoOpen}
+        onOpenChange={setIsInfoOpen}
+        title={title}
         files={files}
         createdAt={Date.now()} // Fallback since we don't have exact date in header props
+        appSchema={appSchema}
       />
       <ProjectRulesSheet
         open={isRulesOpen}

@@ -7,7 +7,6 @@ import { CodeEditor } from './CodeEditor';
 import { SchemaViewer } from './SchemaViewer';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
-// @ts-expect-error - Sandpack types might be missing or incompatible
 import {
   SandpackProvider,
   SandpackLayout,
@@ -127,8 +126,8 @@ export function PreviewPanel() {
         : { width: 1024, height: 768 };
     }
     // Mobile
-    return orientation === 'portrait' 
-      ? { width: 375, height: 667 } 
+    return orientation === 'portrait'
+      ? { width: 375, height: 667 }
       : { width: 667, height: 375 };
   };
   const dimensions = getPreviewDimensions();
@@ -201,18 +200,18 @@ export function PreviewPanel() {
                   </Button>
                 )}
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
+                <Button
+                  variant="ghost"
+                  size="icon"
                   className={cn("h-7 w-7 rounded-sm", showConsole && "bg-accent text-accent-foreground")}
                   onClick={() => setShowConsole(!showConsole)}
                   title="Toggle Console"
                 >
                   <Terminal className="w-3.5 h-3.5" />
                 </Button>
-                <Button 
-                  variant="ghost" 
-                  size="icon" 
+                <Button
+                  variant="ghost"
+                  size="icon"
                   className="h-7 w-7 rounded-sm"
                   onClick={handleOpenExternal}
                   title="Open in New Window"
@@ -220,8 +219,8 @@ export function PreviewPanel() {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Button>
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button 
-                  size="sm" 
+                <Button
+                  size="sm"
                   className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
                   onClick={() => setKey(k => k + 1)}
                 >
@@ -259,10 +258,10 @@ export function PreviewPanel() {
                   "flex-1 relative w-full h-full overflow-auto bg-zinc-900/50 flex items-center justify-center p-4",
                   viewport !== 'desktop' && "py-8"
                 )}>
-                  <motion.div 
+                  <motion.div
                     initial={false}
-                    animate={{ 
-                      width: dimensions.width, 
+                    animate={{
+                      width: dimensions.width,
                       height: dimensions.height,
                     }}
                     transition={{ type: "spring", stiffness: 300, damping: 30 }}
@@ -271,7 +270,7 @@ export function PreviewPanel() {
                       viewport !== 'desktop' && "border-[8px] border-zinc-800 rounded-[2rem] ring-1 ring-white/10"
                     )}
                   >
-                    <SandpackPreview 
+                    <SandpackPreview
                       showNavigator={viewport === 'desktop'}
                       showOpenInCodeSandbox={false}
                       showRefreshButton={false} // We use our custom one
@@ -316,8 +315,8 @@ export function PreviewPanel() {
             <ResizablePanel defaultSize={75}>
               <div className="h-full flex flex-col bg-[#1e1e1e]">
                 {selectedFile ? (
-                  <CodeEditor 
-                    code={selectedFile.content || ''} 
+                  <CodeEditor
+                    code={selectedFile.content || ''}
                     originalCode={originalCode}
                     language={selectedFile.name.endsWith('.css') ? 'css' : selectedFile.name.endsWith('.json') ? 'json' : 'typescript'}
                     filename={selectedFile.name}

@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-// @ts-expect-error - Sandpack types might be missing or incompatible
 import { useSandpackConsole } from '@codesandbox/sandpack-react';
 import { useLogStore, type LogEntry } from '@/lib/log-store';
 export function LogCapture() {

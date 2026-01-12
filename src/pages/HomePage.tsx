@@ -1,18 +1,19 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Plus, 
-  ArrowRight, 
-  Sparkles, 
-  Loader2, 
-  Box, 
-  BookOpen, 
-  LayoutTemplate, 
-  Shield, 
+import {
+  Plus,
+  ArrowRight,
+  Sparkles,
+  Loader2,
+  Box,
+  BookOpen,
+  LayoutTemplate,
+  Shield,
   Square,
   Activity,
   Users,
-  Zap
+  Zap,
+  Layers
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -43,7 +44,7 @@ export function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter' | 'saas-starter'>('blank');
+  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter' | 'saas-starter' | 'monorepo-starter'>('blank');
   // Rename state
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [sessionToRename, setSessionToRename] = useState<SessionInfo | null>(null);
@@ -83,6 +84,7 @@ export function HomePage() {
       let defaultTitle = 'New Project';
       if (selectedTemplate === 'react-starter') defaultTitle = 'React Starter Project';
       if (selectedTemplate === 'saas-starter') defaultTitle = 'SaaS Starter Project';
+      if (selectedTemplate === 'monorepo-starter') defaultTitle = 'Monorepo Project';
       // 1. Create the session
       const response = await chatService.createSession(
         prompt ? undefined : defaultTitle,
@@ -169,9 +171,9 @@ export function HomePage() {
           <ThemeToggle className="relative" />
         </div>
         {/* Background Grid */}
-        <GridPattern 
-          width={40} 
-          height={40} 
+        <GridPattern
+          width={40}
+          height={40}
           className="absolute inset-0 z-0 opacity-[0.03] dark:opacity-[0.07]"
           squares={[[1, 1], [2, 4], [5, 2], [8, 8], [12, 4]]}
         />
@@ -181,7 +183,7 @@ export function HomePage() {
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/20 via-background to-background pointer-events-none" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
           <div className="relative z-10 max-w-4xl mx-auto space-y-8 animate-fade-in">
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
@@ -193,7 +195,7 @@ export function HomePage() {
               <div className="w-px h-3 bg-indigo-500/30 mx-1" />
               <span className="text-xs opacity-80 hover:underline">Read our Manifesto</span>
             </motion.div>
-            <motion.h1 
+            <motion.h1
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.1 }}
@@ -204,7 +206,7 @@ export function HomePage() {
                 Ambition
               </span>
             </motion.h1>
-            <motion.p 
+            <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.6, delay: 0.2 }}
@@ -213,13 +215,13 @@ export function HomePage() {
               Demiurge is the visionary AI architect that transforms your intent into production-ready, full-stack applications.
             </motion.p>
             {/* Template Selection */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.25 }}
-              className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto mt-12"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-5xl mx-auto mt-12"
             >
-              <div 
+              <div
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'blank' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -236,7 +238,7 @@ export function HomePage() {
                   Pure creation. Start with an empty void and let Demiurge architect your vision from first principles.
                 </p>
               </div>
-              <div 
+              <div
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'react-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -253,7 +255,7 @@ export function HomePage() {
                   A modern React + Vite + Tailwind structure. Perfect for rapid UI prototyping and visual experiments.
                 </p>
               </div>
-              <div 
+              <div
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
                   selectedTemplate === 'saas-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
@@ -270,8 +272,25 @@ export function HomePage() {
                   Enterprise-grade foundation with Auth, Database patterns, and API layers pre-configured.
                 </p>
               </div>
+              <div
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-5 transition-all hover:border-indigo-500/50 hover:bg-accent/50 text-left group",
+                  selectedTemplate === 'monorepo-starter' ? "border-indigo-500 bg-indigo-500/5" : "border-muted bg-background/50 backdrop-blur-sm"
+                )}
+                onClick={() => setSelectedTemplate('monorepo-starter')}
+              >
+                <div className="flex items-center gap-3 mb-3">
+                  <div className={cn("p-2 rounded-lg transition-colors", selectedTemplate === 'monorepo-starter' ? "bg-indigo-500 text-white" : "bg-muted text-muted-foreground group-hover:text-foreground")}>
+                    <Layers className="w-5 h-5" />
+                  </div>
+                  <span className="font-semibold">Multi-Platform</span>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Unified workspace for Web (React), Mobile (Expo), and Desktop (Electron) sharing common UI.
+                </p>
+              </div>
             </motion.div>
-            <motion.form 
+            <motion.form
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
@@ -287,8 +306,8 @@ export function HomePage() {
                   disabled={isCreating}
                 />
               </div>
-              <Button 
-                type="submit" 
+              <Button
+                type="submit"
                 size="lg"
                 className="h-14 px-8 bg-indigo-600 hover:bg-indigo-700 text-white font-medium min-w-[140px] shadow-lg shadow-indigo-500/25 transition-all hover:scale-105 rounded-2xl"
                 disabled={isCreating}
@@ -296,7 +315,7 @@ export function HomePage() {
                 {isCreating ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Build <ArrowRight className="ml-2 w-5 h-5" /></>}
               </Button>
             </motion.form>
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.5 }}
@@ -311,7 +330,7 @@ export function HomePage() {
         </div>
         {/* Stats Overview */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-12 relative z-10">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 }}
@@ -365,7 +384,7 @@ export function HomePage() {
               <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <motion.div 
+            <motion.div
               variants={container}
               initial="hidden"
               animate="show"
@@ -373,7 +392,7 @@ export function HomePage() {
             >
               {/* New Project Card */}
               <motion.div variants={item} className="h-full">
-                <Card 
+                <Card
                   className="group relative border-dashed border-2 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition-all cursor-pointer flex flex-col items-center justify-center h-full min-h-[240px] bg-transparent"
                   onClick={handleCreateProject}
                 >
@@ -387,7 +406,7 @@ export function HomePage() {
               {/* Existing Projects */}
               <AnimatePresence>
                 {sessions.map((session, index) => (
-                  <ProjectCard 
+                  <ProjectCard
                     key={session.id}
                     session={session}
                     index={index}

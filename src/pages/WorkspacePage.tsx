@@ -19,6 +19,7 @@ export function WorkspacePage() {
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
   const files = useVirtualFS(s => s.files);
+  const appSchema = useVirtualFS(s => s.appSchema);
   const isMobile = useIsMobile();
   const [projectTitle, setProjectTitle] = useState('Loading...');
   const [isSaving, setIsSaving] = useState(false);
@@ -112,6 +113,7 @@ export function WorkspacePage() {
           customInstructions={customInstructions}
           onUpdateSettings={handleUpdateSettings}
           onDeploy={() => setIsDeployOpen(true)}
+          appSchema={appSchema}
         />
         <div className="flex-1 overflow-hidden relative z-10">
           {isMobile ? (
@@ -145,11 +147,11 @@ export function WorkspacePage() {
             </ResizablePanelGroup>
           )}
         </div>
-        <DeploymentDialog 
-          open={isDeployOpen} 
-          onOpenChange={setIsDeployOpen} 
-          projectTitle={projectTitle} 
-          onDownload={handleDownload} 
+        <DeploymentDialog
+          open={isDeployOpen}
+          onOpenChange={setIsDeployOpen}
+          projectTitle={projectTitle}
+          onDownload={handleDownload}
         />
       </div>
     </AppLayout>
