@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box } from 'lucide-react';
+import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,12 +11,33 @@ import type { SessionInfo } from '../../worker/types';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from '@/components/ui/label';
 export function HomePage() {
   const navigate = useNavigate();
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [prompt, setPrompt] = useState('');
+  // Rename state
+  const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [sessionToRename, setSessionToRename] = useState<SessionInfo | null>(null);
+  const [newTitle, setNewTitle] = useState('');
+  const [isRenaming, setIsRenaming] = useState(false);
   useEffect(() => {
     loadSessions();
   }, []);
@@ -38,9 +59,8 @@ export function HomePage() {
     if (isCreating) return;
     setIsCreating(true);
     try {
-      // Create a new session with the prompt as the first message/title context
       const response = await chatService.createSession(
-        prompt ? undefined : 'New Project', // Let backend generate title if prompt exists
+        prompt ? undefined : 'New Project',
         undefined,
         prompt
       );
@@ -71,6 +91,33 @@ export function HomePage() {
       toast.error('Failed to delete project');
     }
   };
+  const openRenameDialog = (e: React.MouseEvent, session: SessionInfo) => {
+    e.stopPropagation();
+    setSessionToRename(session);
+    setNewTitle(session.title);
+    setIsRenameOpen(true);
+  };
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!sessionToRename || !newTitle.trim()) return;
+    setIsRenaming(true);
+    try {
+      const response = await chatService.updateSessionTitle(sessionToRename.id, newTitle);
+      if (response.success) {
+        setSessions(prev => prev.map(s => 
+          s.id === sessionToRename.id ? { ...s, title: newTitle } : s
+        ));
+        toast.success('Project renamed');
+        setIsRenameOpen(false);
+      } else {
+        toast.error('Failed to rename project');
+      }
+    } catch (error) {
+      toast.error('Failed to rename project');
+    } finally {
+      setIsRenaming(false);
+    }
+  };
   const getProjectColor = (index: number) => {
     const colors = ['bg-blue-500', 'bg-purple-500', 'bg-green-500', 'bg-orange-500', 'bg-pink-500'];
     return colors[index % colors.length];
@@ -98,7 +145,7 @@ export function HomePage() {
         <div className="relative py-20 md:py-32 px-4 text-center">
           <div className="absolute inset-0 bg-gradient-mesh opacity-10 pointer-events-none" />
           <div className="relative z-10 max-w-3xl mx-auto space-y-8 animate-fade-in">
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
@@ -107,7 +154,7 @@ export function HomePage() {
               <Sparkles className="w-4 h-4 text-blue-500" />
               <span>AI-Powered App Architect</span>
             </motion.div>
-            <motion.h1 
+            <motion.h1
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.1 }}
@@ -116,7 +163,7 @@ export function HomePage() {
               Build your next idea <br />
               <span className="text-gradient">in seconds</span>
             </motion.h1>
-            <motion.p 
+            <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.6, delay: 0.2 }}
@@ -124,11 +171,11 @@ export function HomePage() {
             >
               Describe your application in plain English, and Aether will architect, build, and deploy it for you.
             </motion.p>
-            <motion.form 
+            <motion.form
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
-              onSubmit={handleCreateProject} 
+              onSubmit={handleCreateProject}
               className="max-w-lg mx-auto flex gap-2 mt-8"
             >
               <Input
@@ -162,7 +209,7 @@ export function HomePage() {
               <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <motion.div 
+            <motion.div
               variants={container}
               initial="hidden"
               animate="show"
@@ -194,14 +241,27 @@ export function HomePage() {
                           <div className={`w-10 h-10 rounded-lg ${getProjectColor(index)} flex items-center justify-center text-white shadow-lg shadow-black/5`}>
                             <Layout className="w-5 h-5" />
                           </div>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 -mr-2 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity hover:text-red-500 hover:bg-red-500/10"
-                            onClick={(e) => handleDeleteSession(e, session.id)}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 -mr-2 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+                                <MoreHorizontal className="w-4 h-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={(e) => openRenameDialog(e, session)}>
+                                <Pencil className="w-4 h-4 mr-2" />
+                                Rename
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem 
+                                className="text-red-600 focus:text-red-600"
+                                onClick={(e) => handleDeleteSession(e, session.id)}
+                              >
+                                <Trash2 className="w-4 h-4 mr-2" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                         <CardTitle className="mt-4 text-xl truncate">{session.title}</CardTitle>
                         <CardDescription className="line-clamp-2 mt-2">
@@ -235,6 +295,40 @@ export function HomePage() {
           )}
         </div>
       </div>
+      {/* Rename Dialog */}
+      <Dialog open={isRenameOpen} onOpenChange={setIsRenameOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename Project</DialogTitle>
+            <DialogDescription>
+              Enter a new name for your project.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleRenameSubmit}>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="name">Project Name</Label>
+                <Input
+                  id="name"
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="My Awesome App"
+                  autoFocus
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsRenameOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isRenaming || !newTitle.trim()}>
+                {isRenaming && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }

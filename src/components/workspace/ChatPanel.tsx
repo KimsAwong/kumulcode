@@ -1,15 +1,81 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Sparkles, Paperclip, Mic, Wrench } from 'lucide-react';
+import { Send, Bot, User, Paperclip, Mic, Wrench, ChevronDown, ChevronRight, Terminal, CheckCircle2, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { chatService, renderToolCall } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
-import type { Message } from '../../../worker/types';
+import type { Message, ToolCall } from '../../../worker/types';
+// Helper component for tool calls
+function ToolCallItem({ toolCall }: { toolCall: ToolCall }) {
+  const isFileOp = toolCall.name === 'manage_file';
+  const args = toolCall.arguments as any;
+  return (
+    <div className="text-xs font-mono bg-black/5 dark:bg-black/30 rounded border border-black/5 dark:border-white/10 overflow-hidden my-1">
+      <div className="flex items-center gap-2 px-2 py-1.5 bg-black/5 dark:bg-white/5 border-b border-black/5 dark:border-white/5">
+        <Terminal className="w-3 h-3 opacity-50" />
+        <span className="font-semibold opacity-70">{toolCall.name}</span>
+        {isFileOp && (
+          <span className={cn(
+            "ml-auto px-1.5 py-0.5 rounded text-[10px] uppercase font-bold",
+            args.action === 'write' ? "bg-green-500/20 text-green-600 dark:text-green-400" :
+            args.action === 'read' ? "bg-blue-500/20 text-blue-600 dark:text-blue-400" :
+            "bg-gray-500/20 text-gray-600 dark:text-gray-400"
+          )}>
+            {args.action}
+          </span>
+        )}
+      </div>
+      <div className="p-2 space-y-1 overflow-x-auto">
+        {isFileOp ? (
+          <>
+            <div className="flex gap-2">
+              <span className="opacity-50 select-none">$</span>
+              <span className="text-blue-600 dark:text-blue-400">{args.path}</span>
+            </div>
+            {args.content && (
+              <div className="opacity-60 pl-4 border-l-2 border-white/10 mt-1 line-clamp-3 italic">
+                {args.content.slice(0, 100)}...
+              </div>
+            )}
+          </>
+        ) : (
+          <pre className="whitespace-pre-wrap opacity-70">{JSON.stringify(toolCall.arguments, null, 2)}</pre>
+        )}
+        {toolCall.result && (
+          <div className="mt-2 pt-2 border-t border-dashed border-white/10 text-green-600 dark:text-green-400 flex items-start gap-1.5">
+            <CheckCircle2 className="w-3 h-3 mt-0.5 shrink-0" />
+            <span>{renderToolCall(toolCall)}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+function ThinkingProcess({ toolCalls }: { toolCalls: ToolCall[] }) {
+  const [isOpen, setIsOpen] = useState(true);
+  if (!toolCalls || toolCalls.length === 0) return null;
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen} className="w-full my-2">
+      <CollapsibleTrigger asChild>
+        <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground w-full justify-start gap-1.5">
+          {isOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+          <Wrench className="w-3 h-3" />
+          <span>Thinking Process ({toolCalls.length} steps)</span>
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-2 pl-2 pr-1 py-2 animate-accordion-down">
+        {toolCalls.map((tool, idx) => (
+          <ToolCallItem key={tool.id || idx} toolCall={tool} />
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
 export function ChatPanel() {
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
@@ -51,8 +117,8 @@ export function ChatPanel() {
     setStreamingContent('');
     try {
       const response = await chatService.sendMessage(
-        userMsg.content!, 
-        undefined, 
+        userMsg.content!,
+        undefined,
         (chunk) => {
           setStreamingContent(prev => prev + chunk);
         }
@@ -78,19 +144,8 @@ export function ChatPanel() {
   };
   return (
     <div className="flex flex-col h-full bg-background">
-      <div className="p-4 border-b flex items-center justify-between bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 z-10">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
-            <Sparkles className="w-4 h-4 text-white" />
-          </div>
-          <div>
-            <h2 className="font-semibold text-sm">Aether Architect</h2>
-            <p className="text-xs text-muted-foreground">AI Assistant</p>
-          </div>
-        </div>
-      </div>
       <ScrollArea className="flex-1 p-4">
-        <div className="space-y-6 max-w-3xl mx-auto">
+        <div className="space-y-6 max-w-3xl mx-auto pb-4">
           <AnimatePresence initial={false}>
             {messages.map((msg) => (
               <motion.div
@@ -104,7 +159,7 @@ export function ChatPanel() {
                 )}
               >
                 <Avatar className={cn(
-                  "w-8 h-8 border",
+                  "w-8 h-8 border shrink-0",
                   msg.role === 'assistant' ? "bg-blue-600 border-blue-600" : "bg-zinc-800"
                 )}>
                   {msg.role === 'assistant' ? (
@@ -115,30 +170,18 @@ export function ChatPanel() {
                   </AvatarFallback>
                 </Avatar>
                 <div className={cn(
-                  "flex flex-col max-w-[85%]",
+                  "flex flex-col max-w-[85%] min-w-0",
                   msg.role === 'user' ? "items-end" : "items-start"
                 )}>
                   <div className={cn(
-                    "px-4 py-3 rounded-2xl text-sm shadow-sm",
+                    "px-4 py-3 rounded-2xl text-sm shadow-sm w-full",
                     msg.role === 'user'
                       ? "bg-primary text-primary-foreground rounded-tr-sm"
                       : "bg-muted/50 border rounded-tl-sm"
                   )}>
-                    <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                    {msg.content && <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>}
                     {msg.toolCalls && msg.toolCalls.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-current/10">
-                        <div className="flex items-center gap-1 mb-2 text-xs opacity-70 font-medium">
-                          <Wrench className="w-3 h-3" />
-                          Actions taken:
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          {msg.toolCalls.map((tool, idx) => (
-                            <Badge key={idx} variant="secondary" className="text-[10px] px-2 py-0.5 h-5 bg-background/50 backdrop-blur border">
-                              {renderToolCall(tool)}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
+                      <ThinkingProcess toolCalls={msg.toolCalls} />
                     )}
                   </div>
                   <span className="text-[10px] text-muted-foreground mt-1 opacity-50 px-1">
@@ -155,7 +198,7 @@ export function ChatPanel() {
               animate={{ opacity: 1, y: 0 }}
               className="flex gap-4"
             >
-              <Avatar className="w-8 h-8 border bg-blue-600 border-blue-600">
+              <Avatar className="w-8 h-8 border bg-blue-600 border-blue-600 shrink-0">
                 <AvatarFallback className="bg-transparent text-white">
                   <Bot className="w-4 h-4" />
                 </AvatarFallback>
@@ -175,15 +218,14 @@ export function ChatPanel() {
               animate={{ opacity: 1, y: 0 }}
               className="flex gap-4"
             >
-              <Avatar className="w-8 h-8 border bg-blue-600 border-blue-600">
+              <Avatar className="w-8 h-8 border bg-blue-600 border-blue-600 shrink-0">
                 <AvatarFallback className="bg-transparent text-white">
                   <Bot className="w-4 h-4" />
                 </AvatarFallback>
               </Avatar>
-              <div className="bg-muted/50 border px-4 py-3 rounded-2xl rounded-tl-sm flex items-center gap-1">
-                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                <span className="w-1.5 h-1.5 bg-foreground/40 rounded-full animate-bounce" />
+              <div className="bg-muted/50 border px-4 py-3 rounded-2xl rounded-tl-sm flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Generating response...</span>
               </div>
             </motion.div>
           )}

@@ -1,14 +1,24 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ChatPanel } from '@/components/workspace/ChatPanel';
 import { PreviewPanel } from '@/components/workspace/PreviewPanel';
+import { WorkspaceHeader } from '@/components/workspace/WorkspaceHeader';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { chatService } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { downloadProjectAsZip } from '@/lib/zip-utils';
+import { toast } from 'sonner';
+import { MessageSquare, Eye } from 'lucide-react';
 export function WorkspacePage() {
   const { projectId } = useParams();
   const setFiles = useVirtualFS(s => s.setFiles);
+  const files = useVirtualFS(s => s.files);
+  const isMobile = useIsMobile();
+  const [projectTitle, setProjectTitle] = useState('Loading...');
+  const [isSaving, setIsSaving] = useState(false);
   useEffect(() => {
     if (projectId) {
       // Switch to the correct session
@@ -16,29 +26,91 @@ export function WorkspacePage() {
       // Fetch initial state
       const initWorkspace = async () => {
         try {
+          // Load messages and files
           const response = await chatService.getMessages();
           if (response.success && response.data?.files) {
             setFiles(response.data.files);
           }
+          // Load session info for title
+          const sessionsRes = await chatService.listSessions();
+          if (sessionsRes.success && sessionsRes.data) {
+            const currentSession = sessionsRes.data.find(s => s.id === projectId);
+            setProjectTitle(currentSession?.title || 'Untitled Project');
+          }
         } catch (error) {
           console.error('Failed to initialize workspace:', error);
+          toast.error('Failed to load project');
         }
       };
       initWorkspace();
     }
   }, [projectId, setFiles]);
+  const handleRename = async (newTitle: string) => {
+    if (!projectId) return;
+    setIsSaving(true);
+    try {
+      const response = await chatService.updateSessionTitle(projectId, newTitle);
+      if (response.success) {
+        setProjectTitle(newTitle);
+        toast.success('Project renamed');
+      } else {
+        toast.error('Failed to rename project');
+      }
+    } catch (error) {
+      toast.error('Failed to rename project');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  const handleDownload = async () => {
+    const success = await downloadProjectAsZip(files, projectTitle.replace(/\s+/g, '-').toLowerCase());
+    if (success) {
+      toast.success('Project downloaded successfully');
+    } else {
+      toast.error('Failed to download project');
+    }
+  };
   return (
     <AppLayout className="h-screen overflow-hidden" contentClassName="p-0 h-full max-w-none">
-      <div className="h-[calc(100vh-3.5rem)] md:h-screen w-full bg-background overflow-hidden">
-        <ResizablePanelGroup direction="horizontal" className="h-full w-full rounded-none border-0">
-          <ResizablePanel defaultSize={40} minSize={30} maxSize={50} className="border-r">
-            <ChatPanel />
-          </ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={60}>
-            <PreviewPanel />
-          </ResizablePanel>
-        </ResizablePanelGroup>
+      <div className="h-[calc(100vh-3.5rem)] md:h-screen w-full bg-background overflow-hidden flex flex-col">
+        <WorkspaceHeader 
+          title={projectTitle} 
+          onRename={handleRename}
+          onDownload={handleDownload}
+          isSaving={isSaving}
+        />
+        <div className="flex-1 overflow-hidden">
+          {isMobile ? (
+            <Tabs defaultValue="chat" className="h-full flex flex-col">
+              <TabsList className="w-full justify-start rounded-none border-b h-12 px-4 bg-muted/20">
+                <TabsTrigger value="chat" className="flex-1 data-[state=active]:bg-background">
+                  <MessageSquare className="w-4 h-4 mr-2" />
+                  Chat
+                </TabsTrigger>
+                <TabsTrigger value="preview" className="flex-1 data-[state=active]:bg-background">
+                  <Eye className="w-4 h-4 mr-2" />
+                  Preview
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="chat" className="flex-1 m-0 h-full overflow-hidden">
+                <ChatPanel />
+              </TabsContent>
+              <TabsContent value="preview" className="flex-1 m-0 h-full overflow-hidden">
+                <PreviewPanel />
+              </TabsContent>
+            </Tabs>
+          ) : (
+            <ResizablePanelGroup direction="horizontal" className="h-full w-full rounded-none border-0">
+              <ResizablePanel defaultSize={40} minSize={30} maxSize={50} className="border-r">
+                <ChatPanel />
+              </ResizablePanel>
+              <ResizableHandle withHandle />
+              <ResizablePanel defaultSize={60}>
+                <PreviewPanel />
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          )}
+        </div>
       </div>
     </AppLayout>
   );
