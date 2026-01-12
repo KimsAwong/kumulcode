@@ -1,7 +1,6 @@
 import React from 'react';
-// @ts-ignore
-import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism';
-// @ts-ignore
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+// @ts-expect-error - Type definitions for styles might be missing or path resolution issues
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { cn } from '@/lib/utils';
 interface CodeBlockProps {

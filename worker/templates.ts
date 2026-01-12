@@ -1117,4 +1117,3 @@ export const TEMPLATES: Record<string, ProjectTemplate> = {
 export function getTemplate(templateId: string): ProjectTemplate | null {
   return TEMPLATES[templateId] || null;
 }
-//

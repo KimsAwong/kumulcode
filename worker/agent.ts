@@ -22,10 +22,31 @@ export class ChatAgent extends Agent<Env, ChatState> {
     appSchema: {
       metadata: { name: 'Untitled App', description: 'A new application', version: '0.1.0' },
       techStack: {
-        frontend: { framework: 'React', language: 'TypeScript', styling: 'Tailwind CSS', buildTool: 'Vite' },
-        backend: { runtime: 'Node.js', framework: 'Hono', language: 'TypeScript', type: 'serverless' },
-        database: { type: 'SQLite', orm: 'Drizzle' },
-        infrastructure: { provider: 'Cloudflare Workers', type: 'Edge' }
+        frontend: { 
+          framework: 'React', 
+          language: 'TypeScript', 
+          styling: 'Tailwind CSS', 
+          buildTool: 'Vite',
+          uiLibrary: 'shadcn/ui',
+          stateManagement: 'Zustand'
+        },
+        backend: { 
+          runtime: 'Node.js', 
+          framework: 'Hono', 
+          language: 'TypeScript', 
+          type: 'serverless',
+          apiType: 'REST'
+        },
+        database: { 
+          type: 'SQLite', 
+          orm: 'Drizzle',
+          provider: 'D1'
+        },
+        infrastructure: { 
+          provider: 'Cloudflare Workers', 
+          type: 'Edge',
+          deployment: 'Wrangler'
+        }
       },
       navigation: { routes: [] },
       components: [],

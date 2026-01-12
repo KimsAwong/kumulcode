@@ -1,7 +1,6 @@
 import React from 'react';
-// @ts-ignore
-import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism';
-// @ts-ignore
+import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+// @ts-expect-error - Type definitions for styles might be missing or path resolution issues
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
