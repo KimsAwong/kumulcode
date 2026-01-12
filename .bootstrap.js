@@ -94,7 +94,7 @@ function runSetupCommands() {
     "bun add cmdk",
     "bun add recharts",
     "bun add lucide-react",
-    "bun install react-syntax-highlighter",
+    "bun install react-syntax-highlighter @types/react-syntax-highlighter @codesandbox/sandpack-react",
     "bun install @codesandbox/sandpack-react"
 ];
     
