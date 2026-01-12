@@ -88,7 +88,8 @@ function runSetupCommands() {
     "bun add react-use",
     "bun add jszip file-saver @types/file-saver",
     "bun add zod",
-    "bun add canvas-confetti"
+    "bun add canvas-confetti",
+    "bun add @monaco-editor/react"
 ];
     
     if (commands.length === 0) {
