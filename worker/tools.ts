@@ -213,6 +213,22 @@ const customTools = [
         required: ['action']
       }
     }
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'generate_image',
+      description: 'Generate an image URL based on a text description using AI. Use this for hero images, backgrounds, or specific visual elements.',
+      parameters: {
+        type: 'object',
+        properties: {
+          prompt: { type: 'string', description: 'Description of the image to generate' },
+          width: { type: 'number', description: 'Width of the image (default: 800)', default: 800 },
+          height: { type: 'number', description: 'Height of the image (default: 600)', default: 600 }
+        },
+        required: ['prompt']
+      }
+    }
   }
 ];
 export async function getToolDefinitions() {
@@ -354,7 +370,7 @@ export async function executeTool(
               branch,
               lastCommitSha: result.commitSha
             };
-            return {
+            return { 
               content: `Successfully pushed ${filesToPush.length} files to ${branch}. Commit: ${result.commitSha.slice(0, 7)}`,
               github: newGithubState
             };
@@ -383,6 +399,15 @@ export async function executeTool(
         } catch (error) {
           return { error: `GitHub Action Failed: ${error instanceof Error ? error.message : 'Unknown error'}` };
         }
+      }
+      case 'generate_image': {
+        const prompt = args.prompt as string;
+        const width = (args.width as number) || 800;
+        const height = (args.height as number) || 600;
+        const encodedPrompt = encodeURIComponent(prompt);
+        const seed = Math.floor(Math.random() * 10000);
+        const url = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${width}&height=${height}&nologo=true&seed=${seed}`;
+        return { content: url };
       }
       default: {
         const content = await mcpManager.executeTool(name, args);

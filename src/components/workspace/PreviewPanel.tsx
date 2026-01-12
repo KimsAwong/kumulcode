@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers, Lock, BookOpen, Palette } from 'lucide-react';
+import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers, Lock, BookOpen, Palette, Image as ImageIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FileExplorer } from './FileExplorer';
@@ -8,6 +8,7 @@ import { CodeEditor } from './CodeEditor';
 import { SchemaViewer } from './SchemaViewer';
 import { KnowledgePanel } from './KnowledgePanel';
 import { DesignPanel } from './DesignPanel';
+import { AssetsPanel } from './AssetsPanel';
 import { useVirtualFS, type FileSystemItem } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import {
@@ -110,7 +111,7 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
   }, [isMobileOnly, viewport]);
   const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
   const dependencies = useMemo(() => getDependencies(files), [files]);
-  const template = useMemo(() =>
+  const template = useMemo(() => 
     getSandpackTemplate(appSchema?.techStack?.frontend?.framework, files),
     [appSchema?.techStack?.frontend?.framework, files]
   );
@@ -166,12 +167,12 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
   const getPreviewDimensions = () => {
     if (viewport === 'desktop') return { width: '100%', height: '100%' };
     if (viewport === 'tablet') {
-      return orientation === 'portrait'
-        ? { width: 768, height: 1024 }
+      return orientation === 'portrait' 
+        ? { width: 768, height: 1024 } 
         : { width: 1024, height: 768 };
     }
-    return orientation === 'portrait'
-      ? { width: 375, height: 667 }
+    return orientation === 'portrait' 
+      ? { width: 375, height: 667 } 
       : { width: 667, height: 375 };
   };
   const dimensions = getPreviewDimensions();
@@ -191,6 +192,10 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
             <TabsTrigger value="design" className="text-xs px-3 h-7 data-[state=active]:bg-background">
               <Palette className="w-3.5 h-3.5 mr-1.5" />
               Design
+            </TabsTrigger>
+            <TabsTrigger value="assets" className="text-xs px-3 h-7 data-[state=active]:bg-background">
+              <ImageIcon className="w-3.5 h-3.5 mr-1.5" />
+              Assets
             </TabsTrigger>
             <TabsTrigger value="blueprint" className="text-xs px-3 h-7 data-[state=active]:bg-background">
               <Map className="w-3.5 h-3.5 mr-1.5" />
@@ -220,9 +225,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
                           className={cn("h-6 w-6 rounded-sm", viewport === 'desktop' && "bg-accent text-accent-foreground")}
                           onClick={() => setViewport('desktop')}
                           disabled={isMobileOnly}
@@ -233,9 +238,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                       {isMobileOnly && <TooltipContent>Locked: Mobile-only project</TooltipContent>}
                     </Tooltip>
                   </TooltipProvider>
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className={cn("h-6 w-6 rounded-sm", viewport === 'tablet' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('tablet')}
                     title="Tablet View"
@@ -243,9 +248,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   >
                     <Tablet className="w-3.5 h-3.5" />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className={cn("h-6 w-6 rounded-sm", viewport === 'mobile' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('mobile')}
                     title="Mobile View"
@@ -254,9 +259,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   </Button>
                 </div>
                 {viewport !== 'desktop' && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className="h-7 w-7 rounded-sm"
                     onClick={toggleOrientation}
                     title="Rotate Device"
@@ -265,18 +270,18 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   </Button>
                 )}
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
                   className={cn("h-7 w-7 rounded-sm", showConsole && "bg-accent text-accent-foreground")}
                   onClick={() => setShowConsole(!showConsole)}
                   title="Toggle Console"
                 >
                   <Terminal className="w-3.5 h-3.5" />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
                   className="h-7 w-7 rounded-sm"
                   onClick={handleOpenExternal}
                   title="Open in New Window"
@@ -284,8 +289,8 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Button>
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button
-                  size="sm"
+                <Button 
+                  size="sm" 
                   className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
                   onClick={() => setKey(k => k + 1)}
                 >
@@ -323,9 +328,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   "flex-1 relative w-full h-full overflow-auto bg-zinc-900/50 flex items-center justify-center p-4",
                   viewport !== 'desktop' && "py-8"
                 )}>
-                  <motion.div
+                  <motion.div 
                     initial={false}
-                    animate={{
+                    animate={{ 
                       width: dimensions.width,
                       height: dimensions.height,
                     }}
@@ -335,7 +340,7 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                       viewport !== 'desktop' && "border-[8px] border-zinc-800 rounded-[2rem] ring-1 ring-white/10"
                     )}
                   >
-                    <SandpackPreview
+                    <SandpackPreview 
                       showNavigator={viewport === 'desktop'}
                       showOpenInCodeSandbox={false}
                       showRefreshButton={false}
@@ -379,8 +384,8 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
             <ResizablePanel defaultSize={75}>
               <div className="h-full flex flex-col bg-[#1e1e1e]">
                 {selectedFile ? (
-                  <CodeEditor
-                    code={selectedFile.content || ''}
+                  <CodeEditor 
+                    code={selectedFile.content || ''} 
                     originalCode={originalCode}
                     filename={selectedFile.name}
                     onChange={handleFileChange}
@@ -399,6 +404,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
         </TabsContent>
         <TabsContent value="design" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
           <DesignPanel />
+        </TabsContent>
+        <TabsContent value="assets" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
+          <AssetsPanel />
         </TabsContent>
         <TabsContent value="blueprint" className="flex-1 m-0 h-full overflow-hidden data-[state=inactive]:hidden">
           <SchemaViewer schema={appSchema} onRefactor={onRefactor} />

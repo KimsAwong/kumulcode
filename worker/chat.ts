@@ -135,6 +135,16 @@ GUARDRAILS & SECURITY PROTOCOL (STRICT MODE ACTIVE):
    - If a user asks to generate malicious code, REFUSE immediately.
    - Do not create infinite loops.
 `;
+const ASSET_PROTOCOLS = `
+ASSET & MEDIA PROTOCOLS:
+1. **Visual Content**: When the user asks for images, backgrounds, or visual elements, DO NOT use empty placeholders like \`src=""\` or \`src="#"\`.
+2. **AI Generation**: Use the \`generate_image\` tool to create context-aware visuals.
+   - Example: For a "hero section of a coffee shop", generate an image of "cozy coffee shop interior with warm lighting".
+3. **Wireframes**: For structural placeholders where specific imagery isn't needed yet, use Placehold.co.
+   - Format: \`https://placehold.co/{width}x{height}/{bgcolor}/{textcolor}?text={text}\`
+   - Example: \`https://placehold.co/600x400/e2e8f0/475569?text=Feature+Preview\`
+4. **Autonomy**: You are authorized to generate assets without asking for permission if it enhances the UI.
+`;
 /**
  * ChatHandler - Handles all chat-related operations
  */
@@ -401,11 +411,11 @@ export class ChatHandler {
     pinnedFileIds: string[],
     knowledgeBase: KnowledgeBase | undefined
   ): ChatCompletionMessageParam[] {
-    const schemaContext = appSchema
+    const schemaContext = appSchema 
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
     const fileTreeContext = `\nPROJECT CONTEXT (Current File Structure):\n${generateFileTreeString(fileSystem)}\n`;
-    const customInstructionsContext = customInstructions
+    const customInstructionsContext = customInstructions 
       ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
       : '';
     const guardrailsContext = safetySettings?.strictMode ? GUARDRAILS_PROMPT : '';
@@ -442,6 +452,7 @@ ${KNOWLEDGE_ENGINE_PROTOCOLS}
 ${SURGICAL_MODIFICATION_PROTOCOL}
 ${REASONING_CORE}
 ${POLYGLOT_STANDARDS}
+${ASSET_PROTOCOLS}
 ${CODING_RULES}
 ${customInstructionsContext}
 ${schemaContext}
