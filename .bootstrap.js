@@ -90,7 +90,8 @@ function runSetupCommands() {
     "bun add zod",
     "bun add canvas-confetti",
     "bun add @monaco-editor/react",
-    "bun add @radix-ui/react-dialog"
+    "bun add @radix-ui/react-dialog",
+    "bun add cmdk"
 ];
     
     if (commands.length === 0) {
