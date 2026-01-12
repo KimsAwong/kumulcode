@@ -31,6 +31,28 @@ export function coreRoutes(app: Hono<{ Bindings: Env }>) {
 export function userRoutes(app: Hono<{ Bindings: Env }>) {
     // Add your routes here
     /**
+     * Update App Schema directly
+     * PUT /api/sessions/:sessionId/schema
+     */
+    app.put('/api/sessions/:sessionId/schema', async (c) => {
+        try {
+            const sessionId = c.req.param('sessionId');
+            const body = await c.req.json();
+            // Forward to agent via internal request
+            const agent = await getAgentByName<Env, ChatAgent>(c.env.CHAT_AGENT, sessionId);
+            const response = await agent.fetch(new Request('http://internal/schema', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            }));
+            const result = await response.json();
+            return c.json(result as any, response.status as any);
+        } catch (error) {
+            console.error('Failed to update schema:', error);
+            return c.json({ success: false, error: 'Failed to update schema' }, { status: 500 });
+        }
+    });
+    /**
      * List all chat sessions
      * GET /api/sessions
      */
@@ -69,8 +91,8 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
                 });
                 if (firstMessage && firstMessage.trim()) {
                     const cleanMessage = firstMessage.trim().replace(/\s+/g, ' ');
-                    const truncated = cleanMessage.length > 40
-                        ? cleanMessage.slice(0, 37) + '...'
+                    const truncated = cleanMessage.length > 40 
+                        ? cleanMessage.slice(0, 37) + '...' 
                         : cleanMessage;
                     sessionTitle = `${truncated} • ${dateTime}`;
                 } else {
@@ -78,9 +100,9 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
                 }
             }
             await registerSession(c.env, sessionId, sessionTitle);
-            return c.json({
-                success: true,
-                data: { sessionId, title: sessionTitle }
+            return c.json({ 
+                success: true, 
+                data: { sessionId, title: sessionTitle } 
             });
         } catch (error) {
             console.error('Failed to create session:', error);
@@ -153,9 +175,9 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
         try {
             const controller = getAppController(c.env);
             const count = await controller.getSessionCount();
-            return c.json({
-                success: true,
-                data: { totalSessions: count }
+            return c.json({ 
+                success: true, 
+                data: { totalSessions: count } 
             });
         } catch (error) {
             console.error('Failed to get session stats:', error);
@@ -173,9 +195,9 @@ export function userRoutes(app: Hono<{ Bindings: Env }>) {
         try {
             const controller = getAppController(c.env);
             const deletedCount = await controller.clearAllSessions();
-            return c.json({
-                success: true,
-                data: { deletedCount }
+            return c.json({ 
+                success: true, 
+                data: { deletedCount } 
             });
         } catch (error) {
             console.error('Failed to clear all sessions:', error);

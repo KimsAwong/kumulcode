@@ -1,4 +1,4 @@
-import type { Message, ChatState, ToolCall, WeatherResult, MCPResult, ErrorResult, SessionInfo, FileSystemItem, SafetySettings } from '../../worker/types';
+import type { Message, ChatState, ToolCall, WeatherResult, MCPResult, ErrorResult, SessionInfo, FileSystemItem, SafetySettings, AppSchema } from '../../worker/types';
 export interface ChatResponse {
   success: boolean;
   data?: ChatState;
@@ -129,6 +129,23 @@ class ChatService {
       return { success: false, error: 'Failed to undo' };
     }
   }
+  async updateSchema(schema: AppSchema): Promise<ChatResponse> {
+    try {
+      const response = await fetch(`${this.baseUrl}/schema`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ schema })
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Failed to update schema:', error);
+      return { success: false, error: 'Failed to update schema' };
+    }
+  }
+
   async updateProjectSettings(customInstructions?: string, safetySettings?: SafetySettings): Promise<ChatResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/settings`, {

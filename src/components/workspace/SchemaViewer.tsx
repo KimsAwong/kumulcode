@@ -6,14 +6,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { 
-  Database, Layout, Server, Box, Activity, Code, Cloud, Cpu, RefreshCw, 
-  CheckCircle2, Circle, ArrowRight, RotateCcw, Globe, Smartphone, Monitor, 
-  Shield, AlertTriangle, Lock, Key
+import { Input } from '@/components/ui/input';
+import {
+  Database, Layout, Server, Box, Activity, Code, Cloud, Cpu, RefreshCw,
+  CheckCircle2, Circle, ArrowRight, RotateCcw, Globe, Smartphone, Monitor,
+  Shield, AlertTriangle, Lock, Key, Plus, Trash2, Save, Loader2
 } from 'lucide-react';
-import type { AppSchema, TechStack } from '../../../worker/types';
+import type { AppSchema, TechStack, PlatformTarget, ProjectConstraint } from '../../../worker/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { useVirtualFS } from '@/lib/virtual-fs';
+import { chatService } from '@/lib/chat';
 interface SchemaViewerProps {
   schema?: AppSchema;
   onRefactor?: (prompt: string) => void;
@@ -21,6 +24,12 @@ interface SchemaViewerProps {
 export function SchemaViewer({ schema, onRefactor }: SchemaViewerProps) {
   const [pendingStack, setPendingStack] = useState<TechStack | null>(null);
   const [isRefactoring, setIsRefactoring] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  // Local state for constraints form
+  const [newConstraintType, setNewConstraintType] = useState<'technical' | 'business' | 'security'>('technical');
+  const [newConstraintDesc, setNewConstraintDesc] = useState('');
+  const [newConstraintSeverity, setNewConstraintSeverity] = useState<'warning' | 'error'>('warning');
+  const setSchema = useVirtualFS(s => s.setSchema);
   useEffect(() => {
     if (schema?.techStack) {
       setPendingStack(schema.techStack);
@@ -64,8 +73,60 @@ Please update the schema and regenerate the code accordingly.`;
     setIsRefactoring(true);
     onRefactor(prompt);
     toast.info("Refactoring request sent to AI...");
-    // Reset state after a delay to allow UI to update
     setTimeout(() => setIsRefactoring(false), 2000);
+  };
+  // --- Interactive Schema Updates ---
+  const updateSchema = async (newSchema: AppSchema) => {
+    setIsSaving(true);
+    // Optimistic update
+    setSchema(newSchema);
+    try {
+      await chatService.updateSchema(newSchema);
+      toast.success("Blueprint updated");
+    } catch (error) {
+      console.error("Failed to update schema:", error);
+      toast.error("Failed to sync blueprint");
+      // Revert would happen on next fetch, or we could store prev state
+    } finally {
+      setIsSaving(false);
+    }
+  };
+  const toggleTarget = (targetName: 'web' | 'ios' | 'android' | 'desktop' | 'api') => {
+    if (!schema) return;
+    const currentTargets = schema.targets || [];
+    const exists = currentTargets.find(t => t.name === targetName);
+    let newTargets: PlatformTarget[];
+    if (exists) {
+      newTargets = currentTargets.filter(t => t.name !== targetName);
+    } else {
+      // Add default config for the target
+      const defaults: Partial<PlatformTarget> = {
+        web: { framework: 'React', language: 'TypeScript' },
+        ios: { framework: 'React Native', language: 'TypeScript' },
+        android: { framework: 'React Native', language: 'TypeScript' },
+        desktop: { framework: 'Electron', language: 'TypeScript' },
+        api: { framework: 'Hono', language: 'TypeScript' }
+      };
+      newTargets = [...currentTargets, { name: targetName, ...defaults[targetName] }];
+    }
+    updateSchema({ ...schema, targets: newTargets });
+  };
+  const addConstraint = () => {
+    if (!schema || !newConstraintDesc.trim()) return;
+    const newConstraint: ProjectConstraint = {
+      type: newConstraintType,
+      description: newConstraintDesc,
+      severity: newConstraintSeverity
+    };
+    const newConstraints = [...(schema.constraints || []), newConstraint];
+    updateSchema({ ...schema, constraints: newConstraints });
+    setNewConstraintDesc('');
+  };
+  const removeConstraint = (index: number) => {
+    if (!schema || !schema.constraints) return;
+    const newConstraints = [...schema.constraints];
+    newConstraints.splice(index, 1);
+    updateSchema({ ...schema, constraints: newConstraints });
   };
   const getPipelineStep = () => {
     const status = schema.pipelineStatus || 'planning';
@@ -90,33 +151,36 @@ Please update the schema and regenerate the code accordingly.`;
             </h2>
             <p className="text-sm text-muted-foreground">{schema.metadata.description}</p>
           </div>
-          {hasChanges && (
-            <div className="flex items-center gap-2">
-              <Button 
-                size="sm" 
-                variant="outline" 
-                onClick={handleReset}
-                disabled={isRefactoring}
-                title="Reset changes"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </Button>
-              <Button 
-                size="sm" 
-                onClick={handleRefactor}
-                disabled={isRefactoring}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
-              >
-                {isRefactoring ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                Apply & Refactor
-              </Button>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {isSaving && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
+            {hasChanges && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleReset}
+                  disabled={isRefactoring}
+                  title="Reset changes"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleRefactor}
+                  disabled={isRefactoring}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
+                >
+                  {isRefactoring ? <RefreshCw className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                  Apply & Refactor
+                </Button>
+              </>
+            )}
+          </div>
         </div>
         {/* Pipeline Stepper */}
         <div className="relative flex items-center justify-between px-2">
           <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-0.5 bg-muted -z-10" />
-          <div className={cn("absolute left-0 top-1/2 -translate-y-1/2 h-0.5 bg-indigo-500 -z-10 transition-all duration-500", 
+          <div className={cn("absolute left-0 top-1/2 -translate-y-1/2 h-0.5 bg-indigo-500 -z-10 transition-all duration-500",
             currentStep === 1 ? "w-0" : currentStep === 2 ? "w-1/3" : currentStep === 3 ? "w-2/3" : "w-full"
           )} />
           {['Planning', 'Spec Defined', 'Building', 'Complete'].map((step, idx) => {
@@ -142,37 +206,125 @@ Please update the schema and regenerate the code accordingly.`;
       </div>
       <ScrollArea className="flex-1 p-4">
         <div className="grid gap-6 max-w-5xl mx-auto pb-8">
-          {/* Target Platforms */}
+          {/* Target Platforms (Interactive) */}
           <Card>
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
                 <Globe className="w-5 h-5 text-blue-500" />
                 <CardTitle className="text-base">Target Platforms</CardTitle>
               </div>
-              <CardDescription>Supported environments for this application</CardDescription>
+              <CardDescription>Toggle supported environments. The AI will adapt code generation accordingly.</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex flex-wrap gap-4">
-                {schema.targets?.map((target, idx) => (
-                  <div key={idx} className="flex items-center gap-3 p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors min-w-[200px]">
-                    <div className="p-2 rounded-md bg-muted">
-                      {target.name === 'web' && <Globe className="w-5 h-5 text-blue-500" />}
-                      {target.name === 'ios' && <Smartphone className="w-5 h-5 text-gray-500" />}
-                      {target.name === 'android' && <Smartphone className="w-5 h-5 text-green-500" />}
-                      {target.name === 'desktop' && <Monitor className="w-5 h-5 text-purple-500" />}
-                      {target.name === 'api' && <Server className="w-5 h-5 text-orange-500" />}
-                    </div>
-                    <div>
-                      <div className="font-medium capitalize">{target.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {target.framework} • {target.language}
+              <div className="flex flex-wrap gap-3">
+                {[
+                  { id: 'web', icon: Globe, label: 'Web App' },
+                  { id: 'ios', icon: Smartphone, label: 'iOS' },
+                  { id: 'android', icon: Smartphone, label: 'Android' },
+                  { id: 'desktop', icon: Monitor, label: 'Desktop' },
+                  { id: 'api', icon: Server, label: 'API Only' },
+                ].map((platform) => {
+                  const isSelected = schema.targets?.some(t => t.name === platform.id);
+                  const Icon = platform.icon;
+                  return (
+                    <button
+                      key={platform.id}
+                      onClick={() => toggleTarget(platform.id as any)}
+                      className={cn(
+                        "flex items-center gap-2 px-4 py-3 rounded-lg border-2 transition-all duration-200",
+                        isSelected 
+                          ? "border-blue-500 bg-blue-500/5 text-blue-700 dark:text-blue-300" 
+                          : "border-muted bg-card hover:border-muted-foreground/50 text-muted-foreground"
+                      )}
+                    >
+                      <Icon className={cn("w-5 h-5", isSelected ? "text-blue-500" : "opacity-50")} />
+                      <span className="font-medium text-sm">{platform.label}</span>
+                      {isSelected && <CheckCircle2 className="w-4 h-4 ml-1 text-blue-500" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </CardContent>
+          </Card>
+          {/* Architectural Constraints (Interactive) */}
+          <Card className="border-red-500/10 bg-red-500/5">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5 text-red-500" />
+                <CardTitle className="text-base">Architectural Constraints</CardTitle>
+              </div>
+              <CardDescription>Define strict rules for the AI (e.g., "No external CSS libraries", "Must use PostgreSQL").</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* List Constraints */}
+              <div className="space-y-2">
+                {schema.constraints?.map((constraint, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-3 rounded-md border bg-background/80 backdrop-blur-sm shadow-sm">
+                    <div className="flex items-start gap-3">
+                      <Badge 
+                        variant={constraint.severity === 'error' ? 'destructive' : 'secondary'}
+                        className="uppercase text-[10px] tracking-wider mt-0.5"
+                      >
+                        {constraint.severity}
+                      </Badge>
+                      <div className="space-y-0.5">
+                        <div className="text-sm font-medium capitalize flex items-center gap-2">
+                          {constraint.type} Constraint
+                        </div>
+                        <p className="text-sm text-muted-foreground">{constraint.description}</p>
                       </div>
                     </div>
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-8 w-8 text-muted-foreground hover:text-red-500"
+                      onClick={() => removeConstraint(idx)}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
                   </div>
                 ))}
-                {(!schema.targets || schema.targets.length === 0) && (
-                  <p className="text-sm text-muted-foreground italic">No targets defined.</p>
+                {(!schema.constraints || schema.constraints.length === 0) && (
+                  <p className="text-sm text-muted-foreground italic px-2">No constraints defined.</p>
                 )}
+              </div>
+              {/* Add Constraint Form */}
+              <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-red-200/20">
+                <Select 
+                  value={newConstraintType} 
+                  onValueChange={(v: any) => setNewConstraintType(v)}
+                >
+                  <SelectTrigger className="w-[140px] bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="technical">Technical</SelectItem>
+                    <SelectItem value="business">Business</SelectItem>
+                    <SelectItem value="security">Security</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input 
+                  placeholder="Describe constraint (e.g. 'Do not use jQuery')" 
+                  value={newConstraintDesc}
+                  onChange={(e) => setNewConstraintDesc(e.target.value)}
+                  className="flex-1 bg-background"
+                  onKeyDown={(e) => e.key === 'Enter' && addConstraint()}
+                />
+                <Select 
+                  value={newConstraintSeverity} 
+                  onValueChange={(v: any) => setNewConstraintSeverity(v)}
+                >
+                  <SelectTrigger className="w-[110px] bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="warning">Warning</SelectItem>
+                    <SelectItem value="error">Error</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button onClick={addConstraint} size="icon" className="shrink-0 bg-red-600 hover:bg-red-700 text-white">
+                  <Plus className="w-4 h-4" />
+                </Button>
               </div>
             </CardContent>
           </Card>
@@ -231,37 +383,6 @@ Please update the schema and regenerate the code accordingly.`;
               )}
             </CardContent>
           </Card>
-          {/* Architectural Constraints */}
-          <Card className="border-red-500/10 bg-red-500/5">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-red-500" />
-                <CardTitle className="text-base">Architectural Constraints</CardTitle>
-              </div>
-              <CardDescription>Explicit limitations and rules for this project</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {schema.constraints?.map((constraint, idx) => (
-                  <div key={idx} className="flex items-start gap-3 p-3 rounded-md border bg-background/50">
-                    <Badge 
-                      variant={constraint.severity === 'error' ? 'destructive' : 'secondary'}
-                      className="uppercase text-[10px] tracking-wider"
-                    >
-                      {constraint.severity}
-                    </Badge>
-                    <div className="space-y-0.5">
-                      <div className="text-sm font-medium capitalize">{constraint.type} Constraint</div>
-                      <p className="text-sm text-muted-foreground">{constraint.description}</p>
-                    </div>
-                  </div>
-                ))}
-                {(!schema.constraints || schema.constraints.length === 0) && (
-                  <p className="text-sm text-muted-foreground italic">No constraints defined.</p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
           {/* Tech Stack Configuration */}
           <Card className="border-indigo-500/20 bg-indigo-500/5">
             <CardHeader className="pb-3">
@@ -281,8 +402,8 @@ Please update the schema and regenerate the code accordingly.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
-                      <Select 
-                        value={pendingStack.frontend.framework} 
+                      <Select
+                        value={pendingStack.frontend.framework}
                         onValueChange={(v) => handleStackChange('frontend', 'framework', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -298,8 +419,8 @@ Please update the schema and regenerate the code accordingly.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Styling</label>
-                      <Select 
-                        value={pendingStack.frontend.styling} 
+                      <Select
+                        value={pendingStack.frontend.styling}
                         onValueChange={(v) => handleStackChange('frontend', 'styling', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -322,8 +443,8 @@ Please update the schema and regenerate the code accordingly.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Runtime</label>
-                      <Select 
-                        value={pendingStack.backend.runtime} 
+                      <Select
+                        value={pendingStack.backend.runtime}
                         onValueChange={(v) => handleStackChange('backend', 'runtime', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -338,8 +459,8 @@ Please update the schema and regenerate the code accordingly.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
-                      <Select 
-                        value={pendingStack.backend.framework} 
+                      <Select
+                        value={pendingStack.backend.framework}
                         onValueChange={(v) => handleStackChange('backend', 'framework', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -362,8 +483,8 @@ Please update the schema and regenerate the code accordingly.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Type</label>
-                      <Select 
-                        value={pendingStack.database.type} 
+                      <Select
+                        value={pendingStack.database.type}
                         onValueChange={(v) => handleStackChange('database', 'type', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -378,8 +499,8 @@ Please update the schema and regenerate the code accordingly.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">ORM</label>
-                      <Select 
-                        value={pendingStack.database.orm} 
+                      <Select
+                        value={pendingStack.database.orm}
                         onValueChange={(v) => handleStackChange('database', 'orm', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -402,8 +523,8 @@ Please update the schema and regenerate the code accordingly.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Provider</label>
-                      <Select 
-                        value={pendingStack.infrastructure.provider} 
+                      <Select
+                        value={pendingStack.infrastructure.provider}
                         onValueChange={(v) => handleStackChange('infrastructure', 'provider', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -496,8 +617,8 @@ Please update the schema and regenerate the code accordingly.`;
                 {schema.backend.endpoints.map((endpoint, idx) => (
                   <div key={idx} className="flex items-start gap-3 p-2 rounded-md border bg-muted/30">
                     <Badge className={`
-                      ${endpoint.method === 'GET' ? 'bg-blue-500' : 
-                        endpoint.method === 'POST' ? 'bg-green-500' : 
+                      ${endpoint.method === 'GET' ? 'bg-blue-500' :
+                        endpoint.method === 'POST' ? 'bg-green-500' :
                         endpoint.method === 'DELETE' ? 'bg-red-500' : 'bg-yellow-500'}
                       text-white w-16 justify-center shrink-0
                     `}>
@@ -554,8 +675,8 @@ Please update the schema and regenerate the code accordingly.`;
             </CardHeader>
             <CardContent>
               <div className="rounded-md overflow-hidden border">
-                <SyntaxHighlighter 
-                  language="json" 
+                <SyntaxHighlighter
+                  language="json"
                   style={vscDarkPlus}
                   customStyle={{ margin: 0, padding: '1rem', fontSize: '0.8rem' }}
                 >

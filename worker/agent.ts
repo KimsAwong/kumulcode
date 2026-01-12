@@ -275,6 +275,9 @@ export class ChatAgent extends Agent<Env, ChatState> {
       if (method === 'POST' && url.pathname === '/settings') {
         return this.handleUpdateSettings(await request.json());
       }
+      if (method === 'PUT' && url.pathname === '/schema') {
+        return this.handleUpdateSchema(await request.json());
+      }
       return Response.json({
         success: false,
         error: API_RESPONSES.NOT_FOUND
@@ -492,6 +495,33 @@ export class ChatAgent extends Agent<Env, ChatState> {
     });
     return Response.json({ success: true, data: this.state });
   }
+  private handleUpdateSchema(body: { schema: AppSchema }): Response {
+    const { schema } = body;
+    if (!schema) {
+      return Response.json({ success: false, error: 'Schema is required' }, { status: 400 });
+    }
+
+    // Update state
+    this.setState({
+      ...this.state,
+      appSchema: schema
+    });
+
+    // Log system message to inform AI of the manual override
+    const targetNames = schema.targets?.map(t => t.name).join(', ') || 'None';
+    const constraintCount = schema.constraints?.length || 0;
+    const systemMsg = createMessage('system', 
+      `User manually updated the App Schema.\nTargets: ${targetNames}\nConstraints: ${constraintCount} defined.\n\nYou must respect these new settings in future generations.`
+    );
+
+    this.setState({
+      ...this.state,
+      messages: [...this.state.messages, systemMsg]
+    });
+
+    return Response.json({ success: true, data: this.state });
+  }
+
   private handleUndo(): Response {
     if (this.state.snapshots.length === 0) {
       return Response.json({ success: false, error: 'No snapshots available to undo' }, { status: 400 });

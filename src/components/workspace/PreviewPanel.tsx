@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers } from 'lucide-react';
+import { Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Map, Code2, Tablet, RotateCcw, ExternalLink, Save, Loader2, Layers, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FileExplorer } from './FileExplorer';
@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { LogCapture } from './LogCapture';
 import { motion } from 'framer-motion';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 // Custom refresh button component that uses Sandpack context
 const RefreshButton = () => {
   const { sandpack } = useSandpack();
@@ -100,6 +101,20 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
   // Responsive Preview State
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
+  // Determine if Mobile Only constraint is active
+  const isMobileOnly = useMemo(() => {
+    if (!appSchema?.targets) return false;
+    const hasMobile = appSchema.targets.some(t => t.name === 'ios' || t.name === 'android');
+    const hasWeb = appSchema.targets.some(t => t.name === 'web');
+    return hasMobile && !hasWeb;
+  }, [appSchema?.targets]);
+  // Enforce mobile viewport if constraint is active
+  useEffect(() => {
+    if (isMobileOnly && viewport === 'desktop') {
+      setViewport('mobile');
+      toast.info("Viewport locked to Mobile (Architecture Constraint)");
+    }
+  }, [isMobileOnly, viewport]);
   // Transform VFS to Sandpack format
   const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
   const dependencies = useMemo(() => getDependencies(files), [files]);
@@ -213,21 +228,29 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
             {activeTab === 'preview' && (
               <>
                 <div className="flex items-center bg-background border rounded-md p-0.5">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={cn("h-6 w-6 rounded-sm", viewport === 'desktop' && "bg-accent text-accent-foreground")}
-                    onClick={() => setViewport('desktop')}
-                    title="Desktop View"
-                  >
-                    <Monitor className="w-3.5 h-3.5" />
-                  </Button>
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className={cn("h-6 w-6 rounded-sm", viewport === 'desktop' && "bg-accent text-accent-foreground")}
+                          onClick={() => setViewport('desktop')}
+                          disabled={isMobileOnly}
+                        >
+                          {isMobileOnly ? <Lock className="w-3 h-3 text-muted-foreground" /> : <Monitor className="w-3.5 h-3.5" />}
+                        </Button>
+                      </TooltipTrigger>
+                      {isMobileOnly && <TooltipContent>Locked: Mobile-only project</TooltipContent>}
+                    </Tooltip>
+                  </TooltipProvider>
                   <Button
                     variant="ghost"
                     size="icon"
                     className={cn("h-6 w-6 rounded-sm", viewport === 'tablet' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('tablet')}
                     title="Tablet View"
+                    disabled={isMobileOnly}
                   >
                     <Tablet className="w-3.5 h-3.5" />
                   </Button>
