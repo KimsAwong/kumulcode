@@ -91,7 +91,8 @@ function runSetupCommands() {
     "bun add canvas-confetti",
     "bun add @monaco-editor/react",
     "bun add @radix-ui/react-dialog",
-    "bun add cmdk"
+    "bun add cmdk",
+    "bun add recharts"
 ];
     
     if (commands.length === 0) {
