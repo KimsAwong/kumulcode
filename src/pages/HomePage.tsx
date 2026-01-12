@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box, Pencil, Square, LayoutTemplate } from 'lucide-react';
+import { Plus, Layout, Clock, MoreHorizontal, ArrowRight, Sparkles, Loader2, Trash2, Box, Pencil, Square, LayoutTemplate, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -34,7 +34,7 @@ export function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [prompt, setPrompt] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter'>('blank');
+  const [selectedTemplate, setSelectedTemplate] = useState<'blank' | 'react-starter' | 'saas-starter'>('blank');
   // Rename state
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [sessionToRename, setSessionToRename] = useState<SessionInfo | null>(null);
@@ -61,9 +61,12 @@ export function HomePage() {
     if (isCreating) return;
     setIsCreating(true);
     try {
+      let defaultTitle = 'New Project';
+      if (selectedTemplate === 'react-starter') defaultTitle = 'React Starter Project';
+      if (selectedTemplate === 'saas-starter') defaultTitle = 'SaaS Starter Project';
       // 1. Create the session
       const response = await chatService.createSession(
-        prompt ? undefined : (selectedTemplate === 'react-starter' ? 'React Starter Project' : 'New Project'),
+        prompt ? undefined : defaultTitle,
         undefined,
         prompt
       );
@@ -113,7 +116,7 @@ export function HomePage() {
     try {
       const response = await chatService.updateSessionTitle(sessionToRename.id, newTitle);
       if (response.success) {
-        setSessions(prev => prev.map(s =>
+        setSessions(prev => prev.map(s => 
           s.id === sessionToRename.id ? { ...s, title: newTitle } : s
         ));
         toast.success('Project renamed');
@@ -154,7 +157,7 @@ export function HomePage() {
         <div className="relative py-16 md:py-24 px-4 text-center">
           <div className="absolute inset-0 bg-gradient-mesh opacity-10 pointer-events-none" />
           <div className="relative z-10 max-w-3xl mx-auto space-y-8 animate-fade-in">
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0, y: -20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
@@ -163,7 +166,7 @@ export function HomePage() {
               <Sparkles className="w-4 h-4 text-blue-500" />
               <span>AI-Powered App Architect</span>
             </motion.div>
-            <motion.h1
+            <motion.h1 
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.6, delay: 0.1 }}
@@ -172,7 +175,7 @@ export function HomePage() {
               Build your next idea <br />
               <span className="text-gradient">in seconds</span>
             </motion.h1>
-            <motion.p
+            <motion.p 
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.6, delay: 0.2 }}
@@ -181,13 +184,13 @@ export function HomePage() {
               Describe your application in plain English, and Aether will architect, build, and deploy it for you.
             </motion.p>
             {/* Template Selection */}
-            <motion.div
+            <motion.div 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.25 }}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg mx-auto mt-8"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto mt-8"
             >
-              <div
+              <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-4 transition-all hover:border-blue-500/50 hover:bg-accent/50 text-left",
                   selectedTemplate === 'blank' ? "border-blue-500 bg-blue-500/5" : "border-muted bg-background"
@@ -202,7 +205,7 @@ export function HomePage() {
                 </div>
                 <p className="text-xs text-muted-foreground">Start from scratch. Best for custom prompts.</p>
               </div>
-              <div
+              <div 
                 className={cn(
                   "cursor-pointer rounded-xl border-2 p-4 transition-all hover:border-blue-500/50 hover:bg-accent/50 text-left",
                   selectedTemplate === 'react-starter' ? "border-blue-500 bg-blue-500/5" : "border-muted bg-background"
@@ -217,23 +220,38 @@ export function HomePage() {
                 </div>
                 <p className="text-xs text-muted-foreground">Pre-configured with Vite, Tailwind & Shadcn.</p>
               </div>
+              <div 
+                className={cn(
+                  "cursor-pointer rounded-xl border-2 p-4 transition-all hover:border-blue-500/50 hover:bg-accent/50 text-left",
+                  selectedTemplate === 'saas-starter' ? "border-blue-500 bg-blue-500/5" : "border-muted bg-background"
+                )}
+                onClick={() => setSelectedTemplate('saas-starter')}
+              >
+                <div className="flex items-center gap-3 mb-2">
+                  <div className={cn("p-2 rounded-lg", selectedTemplate === 'saas-starter' ? "bg-blue-500 text-white" : "bg-muted text-muted-foreground")}>
+                    <Shield className="w-5 h-5" />
+                  </div>
+                  <span className="font-semibold">SaaS Starter</span>
+                </div>
+                <p className="text-xs text-muted-foreground">Auth, Database & API patterns pre-configured.</p>
+              </div>
             </motion.div>
-            <motion.form
+            <motion.form 
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.3 }}
               onSubmit={handleCreateProject}
               className="max-w-lg mx-auto flex gap-2 mt-6"
             >
-              <Input
+              <Input 
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
-                placeholder={selectedTemplate === 'react-starter' ? "Describe your app (optional)..." : "What do you want to build?"}
+                placeholder={selectedTemplate === 'blank' ? "What do you want to build?" : "Describe your app (optional)..."}
                 className="h-12 text-lg px-4 bg-background/50 backdrop-blur border-muted-foreground/20 focus-visible:ring-blue-500 shadow-sm"
                 disabled={isCreating}
               />
-              <Button
-                type="submit"
+              <Button 
+                type="submit" 
                 size="lg"
                 className="h-12 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium min-w-[120px] shadow-lg shadow-blue-500/20 transition-all hover:scale-105"
                 disabled={isCreating}
@@ -256,7 +274,7 @@ export function HomePage() {
               <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
             </div>
           ) : (
-            <motion.div
+            <motion.div 
               variants={container}
               initial="hidden"
               animate="show"
@@ -264,7 +282,7 @@ export function HomePage() {
             >
               {/* New Project Card */}
               <motion.div variants={item}>
-                <Card
+                <Card 
                   className="group relative border-dashed border-2 hover:border-blue-500/50 hover:bg-accent/50 transition-all cursor-pointer flex flex-col items-center justify-center min-h-[200px] h-full"
                   onClick={handleCreateProject}
                 >
@@ -279,7 +297,7 @@ export function HomePage() {
               <AnimatePresence>
                 {sessions.map((session, index) => (
                   <motion.div key={session.id} variants={item} layout>
-                    <Card
+                    <Card 
                       className="group hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer border-muted/40 bg-card/50 backdrop-blur-sm h-full flex flex-col"
                       onClick={() => navigate(`/workspace/${session.id}`)}
                     >
@@ -300,7 +318,7 @@ export function HomePage() {
                                 Rename
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem
+                              <DropdownMenuItem 
                                 className="text-red-600 focus:text-red-600"
                                 onClick={(e) => handleDeleteSession(e, session.id)}
                               >

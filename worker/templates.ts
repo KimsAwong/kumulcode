@@ -30,7 +30,8 @@ const REACT_STARTER_FILES: Record<string, FileSystemItem> = {
         "lucide-react": "^0.344.0",
         "clsx": "^2.1.0",
         "tailwind-merge": "^2.2.1",
-        "framer-motion": "^11.0.8"
+        "framer-motion": "^11.0.8",
+        "react-router-dom": "^6.22.3"
       },
       "devDependencies": {
         "@types/react": "^18.3.3",
@@ -304,6 +305,395 @@ const REACT_STARTER_SCHEMA: AppSchema = {
     }
   ]
 };
+// --- SaaS Starter Definitions ---
+const SAAS_STARTER_FILES: Record<string, FileSystemItem> = {
+  ...REACT_STARTER_FILES,
+  // Overwrite package.json to include extra deps
+  'package-json': {
+    id: 'package-json',
+    name: 'package.json',
+    type: 'file',
+    parentId: 'root',
+    content: JSON.stringify({
+      "name": "aether-saas",
+      "private": true,
+      "version": "0.1.0",
+      "type": "module",
+      "scripts": {
+        "dev": "vite",
+        "build": "tsc && vite build",
+        "preview": "vite preview"
+      },
+      "dependencies": {
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "lucide-react": "^0.344.0",
+        "clsx": "^2.1.0",
+        "tailwind-merge": "^2.2.1",
+        "framer-motion": "^11.0.8",
+        "react-router-dom": "^6.22.3",
+        "react-hook-form": "^7.51.0",
+        "@hookform/resolvers": "^3.3.4",
+        "zod": "^3.22.4"
+      },
+      "devDependencies": {
+        "@types/react": "^18.3.3",
+        "@types/react-dom": "^18.3.0",
+        "@vitejs/plugin-react": "^4.2.1",
+        "autoprefixer": "^10.4.19",
+        "postcss": "^8.4.38",
+        "tailwindcss": "^3.4.3",
+        "typescript": "^5.2.2",
+        "vite": "^5.2.0"
+      }
+    }, null, 2)
+  },
+  // Create folders
+  'src-lib': { id: 'src-lib', name: 'lib', type: 'folder', parentId: 'src-folder', isOpen: true },
+  'src-contexts': { id: 'src-contexts', name: 'contexts', type: 'folder', parentId: 'src-folder', isOpen: true },
+  'src-types': { id: 'src-types', name: 'types', type: 'folder', parentId: 'src-folder', isOpen: true },
+  'src-pages': { id: 'src-pages', name: 'pages', type: 'folder', parentId: 'src-folder', isOpen: true },
+  'src-components': { id: 'src-components', name: 'components', type: 'folder', parentId: 'src-folder', isOpen: true },
+  'src-components-ui': { id: 'src-components-ui', name: 'ui', type: 'folder', parentId: 'src-components', isOpen: true },
+  // Types
+  'types-index': {
+    id: 'types-index',
+    name: 'index.ts',
+    type: 'file',
+    parentId: 'src-types',
+    content: `export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: 'user' | 'admin';
+  createdAt: string;
+}
+export interface AuthState {
+  user: User | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+}`
+  },
+  // Mock DB
+  'lib-db': {
+    id: 'lib-db',
+    name: 'db.ts',
+    type: 'file',
+    parentId: 'src-lib',
+    content: `// Simple LocalStorage wrapper to simulate a database
+export const db = {
+  get: <T>(table: string): T[] => {
+    try {
+      const data = localStorage.getItem(table);
+      return data ? JSON.parse(data) : [];
+    } catch (e) {
+      console.error('DB Read Error', e);
+      return [];
+    }
+  },
+  set: <T>(table: string, data: T[]): void => {
+    try {
+      localStorage.setItem(table, JSON.stringify(data));
+    } catch (e) {
+      console.error('DB Write Error', e);
+    }
+  },
+  insert: <T extends { id: string }>(table: string, item: T): T => {
+    const items = db.get<T>(table);
+    items.push(item);
+    db.set(table, items);
+    return item;
+  },
+  findById: <T extends { id: string }>(table: string, id: string): T | undefined => {
+    const items = db.get<T>(table);
+    return items.find(i => i.id === id);
+  }
+};`
+  },
+  // Mock Auth Service
+  'lib-auth': {
+    id: 'lib-auth',
+    name: 'auth.ts',
+    type: 'file',
+    parentId: 'src-lib',
+    content: `import { User } from '../types';
+import { db } from './db';
+const SESSION_KEY = 'app_session';
+const USERS_TABLE = 'users';
+export const auth = {
+  async signIn(email: string): Promise<User> {
+    // Simulate network delay
+    await new Promise(resolve => setTimeout(resolve, 800));
+    // Mock login - in real app, verify password
+    let user = db.get<User>(USERS_TABLE).find(u => u.email === email);
+    if (!user) {
+      // Auto-register for demo purposes
+      user = {
+        id: crypto.randomUUID(),
+        email,
+        name: email.split('@')[0],
+        role: 'user',
+        createdAt: new Date().toISOString()
+      };
+      db.insert(USERS_TABLE, user);
+    }
+    localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+    return user;
+  },
+  async signOut(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    localStorage.removeItem(SESSION_KEY);
+  },
+  async getSession(): Promise<User | null> {
+    await new Promise(resolve => setTimeout(resolve, 200));
+    const session = localStorage.getItem(SESSION_KEY);
+    return session ? JSON.parse(session) : null;
+  }
+};`
+  },
+  // Auth Context
+  'auth-context': {
+    id: 'auth-context',
+    name: 'AuthContext.tsx',
+    type: 'file',
+    parentId: 'src-contexts',
+    content: `import React, { createContext, useContext, useEffect, useState } from 'react';
+import { User, AuthState } from '../types';
+import { auth } from '../lib/auth';
+interface AuthContextType extends AuthState {
+  signIn: (email: string) => Promise<void>;
+  signOut: () => Promise<void>;
+}
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<AuthState>({
+    user: null,
+    isAuthenticated: false,
+    isLoading: true
+  });
+  useEffect(() => {
+    auth.getSession().then(user => {
+      setState({
+        user,
+        isAuthenticated: !!user,
+        isLoading: false
+      });
+    });
+  }, []);
+  const signIn = async (email: string) => {
+    setState(prev => ({ ...prev, isLoading: true }));
+    try {
+      const user = await auth.signIn(email);
+      setState({ user, isAuthenticated: true, isLoading: false });
+    } catch (error) {
+      setState(prev => ({ ...prev, isLoading: false }));
+      throw error;
+    }
+  };
+  const signOut = async () => {
+    setState(prev => ({ ...prev, isLoading: true }));
+    await auth.signOut();
+    setState({ user: null, isAuthenticated: false, isLoading: false });
+  };
+  return (
+    <AuthContext.Provider value={{ ...state, signIn, signOut }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used within AuthProvider');
+  return context;
+};`
+  },
+  // Protected Route Component
+  'protected-route': {
+    id: 'protected-route',
+    name: 'ProtectedRoute.tsx',
+    type: 'file',
+    parentId: 'src-components',
+    content: `import React from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { Loader2 } from 'lucide-react';
+export function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) {
+    return (
+      <div className="h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+      </div>
+    );
+  }
+  if (!isAuthenticated) {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center p-4 text-center">
+        <h2 className="text-2xl font-bold mb-2">Access Denied</h2>
+        <p className="text-gray-500 mb-4">Please sign in to view this page.</p>
+      </div>
+    );
+  }
+  return <>{children}</>;
+}`
+  },
+  // Main App Entry
+  'app-tsx': {
+    id: 'app-tsx',
+    name: 'App.tsx',
+    type: 'file',
+    parentId: 'src-folder',
+    content: `import React, { useState } from 'react';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { Shield, LogOut, User as UserIcon, LayoutDashboard } from 'lucide-react';
+function Dashboard() {
+  const { user, signOut } = useAuth();
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <nav className="bg-white border-b px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-2 font-bold text-xl text-blue-600">
+          <Shield className="w-6 h-6" />
+          <span>SaaS Starter</span>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <UserIcon className="w-4 h-4" />
+            {user?.name}
+          </div>
+          <button 
+            onClick={() => signOut()}
+            className="text-sm text-red-600 hover:text-red-700 font-medium flex items-center gap-1"
+          >
+            <LogOut className="w-4 h-4" /> Sign Out
+          </button>
+        </div>
+      </nav>
+      <main className="max-w-7xl mx-auto px-6 py-12">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white p-6 rounded-xl shadow-sm border">
+            <h3 className="font-semibold text-gray-900 mb-2">User Profile</h3>
+            <pre className="bg-gray-50 p-4 rounded-lg text-xs overflow-auto">
+              {JSON.stringify(user, null, 2)}
+            </pre>
+          </div>
+          <div className="bg-white p-6 rounded-xl shadow-sm border md:col-span-2">
+            <h3 className="font-semibold text-gray-900 mb-4">Dashboard Content</h3>
+            <div className="h-48 bg-gray-50 rounded-lg border border-dashed border-gray-200 flex items-center justify-center text-gray-400">
+              Your app content goes here
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+function Login() {
+  const { signIn } = useAuth();
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) return;
+    setLoading(true);
+    try {
+      await signIn(email);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+      <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-lg">
+        <div className="text-center mb-8">
+          <div className="w-12 h-12 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4">
+            <Shield className="w-6 h-6" />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900">Welcome Back</h1>
+          <p className="text-gray-500 mt-2">Sign in to access your dashboard</p>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full px-4 py-2 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+              placeholder="you@example.com"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {loading ? 'Signing in...' : 'Sign In'}
+          </button>
+        </form>
+        <p className="text-xs text-center text-gray-400 mt-6">
+          Demo Mode: Enter any email to sign in
+        </p>
+      </div>
+    </div>
+  );
+}
+function AppContent() {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <Dashboard /> : <Login />;
+}
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
+  );
+}`
+  }
+};
+const SAAS_STARTER_SCHEMA: AppSchema = {
+  metadata: {
+    name: "SaaS Starter",
+    description: "Enterprise-ready template with Auth, Database & API patterns",
+    version: "0.1.0"
+  },
+  navigation: {
+    routes: [
+      { path: "/", component: "Dashboard", label: "Dashboard", exact: true },
+      { path: "/login", component: "Login", label: "Login" }
+    ]
+  },
+  components: [
+    { name: "App", description: "Root component with AuthProvider", path: "src/App.tsx" },
+    { name: "ProtectedRoute", description: "Route wrapper for auth checks", path: "src/components/ProtectedRoute.tsx" }
+  ],
+  backend: {
+    endpoints: [
+      { method: "POST", path: "/api/auth/login", description: "Simulated login endpoint" },
+      { method: "GET", path: "/api/user/me", description: "Get current user session" }
+    ]
+  },
+  database: {
+    models: [
+      {
+        name: "User",
+        fields: {
+          id: "string",
+          email: "string",
+          name: "string",
+          role: "'user' | 'admin'",
+          createdAt: "string"
+        }
+      }
+    ]
+  },
+  features: [
+    { name: "Authentication", description: "Mock auth service with context", status: "completed", priority: "high" },
+    { name: "Database", description: "LocalStorage wrapper for data persistence", status: "completed", priority: "high" },
+    { name: "TypeScript", description: "Strict typing for all models", status: "completed", priority: "high" }
+  ]
+};
 export const TEMPLATES: Record<string, ProjectTemplate> = {
   'react-starter': {
     id: 'react-starter',
@@ -311,6 +701,13 @@ export const TEMPLATES: Record<string, ProjectTemplate> = {
     description: 'Vite + React + Tailwind CSS boilerplate',
     files: REACT_STARTER_FILES,
     schema: REACT_STARTER_SCHEMA
+  },
+  'saas-starter': {
+    id: 'saas-starter',
+    name: 'SaaS Starter',
+    description: 'Auth, Database & API patterns pre-configured',
+    files: SAAS_STARTER_FILES,
+    schema: SAAS_STARTER_SCHEMA
   }
 };
 export function getTemplate(templateId: string): ProjectTemplate | null {

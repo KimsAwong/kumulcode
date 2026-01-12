@@ -246,6 +246,8 @@ ARCHITECTURAL STANDARDS:
    - \`src/hooks\`: Custom React hooks (e.g., \`use-theme.ts\`, \`use-mobile.tsx\`).
    - \`src/lib\`: Utilities, API clients, and helper functions.
    - \`src/types\`: TypeScript interfaces and types.
+   - \`src/services\`: Business logic and API calls (Service Layer).
+   - \`src/contexts\`: React Context providers (Auth, Theme, etc.).
 2. **Component Rules**:
    - Use **Functional Components** with named exports: \`export function MyComponent() { ... }\`.
    - Use **Lucide React** for icons: \`import { Home, User } from 'lucide-react';\`.
@@ -270,6 +272,24 @@ ARCHITECTURAL STANDARDS:
    - Create a \`src/lib/storage.ts\` or \`src/lib/api.ts\` that uses \`localStorage\` to persist data.
    - Simulate network delays using \`await new Promise(resolve => setTimeout(resolve, 500));\`.
    - This allows the user to 'Save', 'Load', and 'Delete' data in the preview as if a real backend existed.
+BACKEND & SYSTEMS ENGINEERING STANDARDS:
+1. **API Layer (Service Pattern)**:
+   - Organize "backend" logic in \`src/services/\`.
+   - Example: \`src/services/todo.service.ts\` containing \`getTodos\`, \`createTodo\`.
+   - These services should interact with \`src/lib/db.ts\` or \`src/lib/storage.ts\`.
+   - Keep UI components clean: UI calls Service -> Service calls Storage.
+2. **Authentication**:
+   - For apps requiring auth, create \`src/lib/auth.ts\` (mock service) and \`src/contexts/AuthContext.tsx\`.
+   - Use \`localStorage\` to persist session tokens/user data.
+   - Implement \`signIn\`, \`signUp\`, \`signOut\` methods with simulated delays.
+   - Protect routes using a wrapper component (e.g., \`ProtectedRoute\`).
+3. **Database Schema**:
+   - Define TypeScript interfaces for ALL data models in \`src/types/index.ts\` or \`src/types/schema.ts\`.
+   - Ensure strict typing for all data flowing through the app.
+   - When using \`manage_schema\`, update the \`database.models\` section to reflect these types.
+4. **Security & Validation**:
+   - Use \`zod\` for input validation in your service methods and forms.
+   - Validate forms using \`react-hook-form\` + \`zod\` resolvers.
 GUIDELINES:
 1. Use 'manage_file' with action='write' to create files.
 2. Use 'manage_schema' to plan the app structure.
@@ -286,9 +306,12 @@ CURRENT ENVIRONMENT:
 - Tailwind CSS + shadcn/ui
 - Lucide React Icons
 - Framer Motion
+- React Router DOM
+- Zod + React Hook Form
 `
     };
-    const historyMessages: ChatCompletionMessageParam = history.slice(-10).map(m => {
+    // Fix: Explicitly type historyMessages as an array of ChatCompletionMessageParam
+    const historyMessages: ChatCompletionMessageParam[] = history.slice(-10).map(m => {
       if (m.role === 'user') {
         return { role: 'user', content: m.content || '' };
       }
