@@ -21,6 +21,12 @@ export class ChatAgent extends Agent<Env, ChatState> {
     },
     appSchema: {
       metadata: { name: 'Untitled App', description: 'A new application', version: '0.1.0' },
+      techStack: {
+        frontend: { framework: 'React', language: 'TypeScript', styling: 'Tailwind CSS', buildTool: 'Vite' },
+        backend: { runtime: 'Node.js', framework: 'Hono', language: 'TypeScript', type: 'serverless' },
+        database: { type: 'SQLite', orm: 'Drizzle' },
+        infrastructure: { provider: 'Cloudflare Workers', type: 'Edge' }
+      },
       navigation: { routes: [] },
       components: [],
       backend: { endpoints: [] },
@@ -57,7 +63,15 @@ export class ChatAgent extends Agent<Env, ChatState> {
         ...(this.state.files || {})
       };
     }
-    if (!this.state.appSchema) updates.appSchema = this.initialState.appSchema;
+    // Schema Migration: Ensure techStack exists
+    if (!this.state.appSchema) {
+      updates.appSchema = this.initialState.appSchema;
+    } else if (!this.state.appSchema.techStack) {
+      updates.appSchema = {
+        ...this.state.appSchema,
+        techStack: this.initialState.appSchema!.techStack
+      };
+    }
     if (!this.state.snapshots) updates.snapshots = [];
     if (this.state.customInstructions === undefined) updates.customInstructions = '';
     if (!this.state.safetySettings) updates.safetySettings = this.initialState.safetySettings;

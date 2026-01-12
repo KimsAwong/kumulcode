@@ -70,6 +70,28 @@ export interface SchemaFeature {
   status: 'planned' | 'in-progress' | 'completed';
   priority?: 'low' | 'medium' | 'high';
 }
+export interface TechStack {
+  frontend: {
+    framework: string;
+    language: string;
+    styling: string;
+    buildTool: string;
+  };
+  backend: {
+    runtime: string;
+    framework: string;
+    language: string;
+    type: 'serverless' | 'server';
+  };
+  database: {
+    type: string;
+    orm: string;
+  };
+  infrastructure: {
+    provider: string;
+    type: string;
+  };
+}
 export interface AppSchema {
   metadata: {
     name: string;
@@ -77,6 +99,7 @@ export interface AppSchema {
     version: string;
     theme?: string;
   };
+  techStack: TechStack;
   navigation: {
     routes: SchemaRoute[];
   };

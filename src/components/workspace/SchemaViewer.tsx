@@ -4,7 +4,7 @@ import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Database, Layout, Server, Box, Activity } from 'lucide-react';
+import { Database, Layout, Server, Box, Activity, Code, Cloud, Cpu } from 'lucide-react';
 import type { AppSchema } from '../../../worker/types';
 interface SchemaViewerProps {
   schema?: AppSchema;
@@ -36,6 +36,68 @@ export function SchemaViewer({ schema }: SchemaViewerProps) {
       </div>
       <ScrollArea className="flex-1 p-4">
         <div className="grid gap-6 max-w-5xl mx-auto pb-8">
+          {/* Tech Stack Card */}
+          <Card className="border-indigo-500/20 bg-indigo-500/5">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <Cpu className="w-5 h-5 text-indigo-500" />
+                <CardTitle className="text-base">Technology Stack</CardTitle>
+              </div>
+              <CardDescription>Architectural decisions and framework choices</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Frontend */}
+                <div className="p-3 rounded-lg bg-background/50 border space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                    <Code className="w-4 h-4" /> Frontend
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-medium">{schema.techStack?.frontend?.framework || 'React'}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {schema.techStack?.frontend?.language || 'TypeScript'} • {schema.techStack?.frontend?.styling || 'Tailwind'}
+                    </div>
+                  </div>
+                </div>
+                {/* Backend */}
+                <div className="p-3 rounded-lg bg-background/50 border space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                    <Server className="w-4 h-4" /> Backend
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-medium">{schema.techStack?.backend?.runtime || 'Node.js'}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {schema.techStack?.backend?.framework || 'Hono'} • {schema.techStack?.backend?.type || 'Serverless'}
+                    </div>
+                  </div>
+                </div>
+                {/* Database */}
+                <div className="p-3 rounded-lg bg-background/50 border space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                    <Database className="w-4 h-4" /> Database
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-medium">{schema.techStack?.database?.type || 'SQLite'}</div>
+                    <div className="text-xs text-muted-foreground">
+                      ORM: {schema.techStack?.database?.orm || 'Drizzle'}
+                    </div>
+                  </div>
+                </div>
+                {/* Infrastructure */}
+                <div className="p-3 rounded-lg bg-background/50 border space-y-2">
+                  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                    <Cloud className="w-4 h-4" /> Infrastructure
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-medium">{schema.techStack?.infrastructure?.provider || 'Cloudflare'}</div>
+                    <div className="text-xs text-muted-foreground">
+                      Type: {schema.techStack?.infrastructure?.type || 'Edge'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
           {/* Navigation & Routes */}
           <Card>
             <CardHeader className="pb-3">
@@ -105,8 +167,8 @@ export function SchemaViewer({ schema }: SchemaViewerProps) {
                 {schema.backend.endpoints.map((endpoint, idx) => (
                   <div key={idx} className="flex items-start gap-3 p-2 rounded-md border bg-muted/30">
                     <Badge className={`
-                      ${endpoint.method === 'GET' ? 'bg-blue-500' : 
-                        endpoint.method === 'POST' ? 'bg-green-500' : 
+                      ${endpoint.method === 'GET' ? 'bg-blue-500' :
+                        endpoint.method === 'POST' ? 'bg-green-500' :
                         endpoint.method === 'DELETE' ? 'bg-red-500' : 'bg-yellow-500'}
                       text-white w-16 justify-center shrink-0
                     `}>
