@@ -25,26 +25,26 @@ export class ChatAgent extends Agent<Env, ChatState> {
       techStack: {
         frontend: {
           framework: 'React',
-          language: 'TypeScript', 
-          styling: 'Tailwind CSS', 
+          language: 'TypeScript',
+          styling: 'Tailwind CSS',
           buildTool: 'Vite',
           uiLibrary: 'shadcn/ui',
           stateManagement: 'Zustand'
         },
-        backend: { 
-          runtime: 'Node.js', 
-          framework: 'Hono', 
-          language: 'TypeScript', 
+        backend: {
+          runtime: 'Node.js',
+          framework: 'Hono',
+          language: 'TypeScript',
           type: 'serverless',
           apiType: 'REST'
         },
-        database: { 
-          type: 'SQLite', 
+        database: {
+          type: 'SQLite',
           orm: 'Drizzle',
           provider: 'D1'
         },
-        infrastructure: { 
-          provider: 'Cloudflare Workers', 
+        infrastructure: {
+          provider: 'Cloudflare Workers',
           type: 'Edge',
           deployment: 'Wrangler'
         }
@@ -59,7 +59,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
     customInstructions: '',
     safetySettings: {
       strictMode: true,
-      maxStepsPerSession: 50,
+      maxStepsPerSession: 100, // Increased to allow complex engineering tasks
       allowExternalRequests: false
     },
     usage: {
@@ -96,7 +96,16 @@ export class ChatAgent extends Agent<Env, ChatState> {
     }
     if (!this.state.snapshots) updates.snapshots = [];
     if (this.state.customInstructions === undefined) updates.customInstructions = '';
-    if (!this.state.safetySettings) updates.safetySettings = this.initialState.safetySettings;
+    // Ensure safety settings are initialized and migrated if needed
+    if (!this.state.safetySettings) {
+      updates.safetySettings = this.initialState.safetySettings;
+    } else if (this.state.safetySettings.maxStepsPerSession < 100) {
+      // Upgrade existing sessions to the new limit
+      updates.safetySettings = {
+        ...this.state.safetySettings,
+        maxStepsPerSession: 100
+      };
+    }
     if (!this.state.usage) updates.usage = this.initialState.usage;
     if (Object.keys(updates).length > 0) {
       this.setState({ ...this.state, ...updates });
