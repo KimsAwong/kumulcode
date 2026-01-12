@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { chatService } from '@/lib/chat';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { toast } from 'sonner';
+import { ProjectInfoDialog } from './ProjectInfoDialog';
 interface WorkspaceHeaderProps {
   title: string;
   onRename: (newTitle: string) => Promise<void>;
@@ -19,8 +20,10 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
   const [tempTitle, setTempTitle] = useState(title);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isUndoing, setIsUndoing] = useState(false);
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
+  const files = useVirtualFS(s => s.files);
   useEffect(() => {
     setTempTitle(title);
   }, [title]);
@@ -73,8 +76,8 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
   return (
     <header className="h-14 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex items-center justify-between px-4 z-50">
       <div className="flex items-center gap-4 min-w-0">
-        <Link
-          to="/"
+        <Link 
+          to="/" 
           className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
           title="Back to Dashboard"
         >
@@ -93,9 +96,9 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
                 onBlur={() => handleRenameSubmit()}
                 disabled={isRenaming}
               />
-              <Button
-                size="icon"
-                variant="ghost"
+              <Button 
+                size="icon" 
+                variant="ghost" 
                 className="h-8 w-8"
                 onClick={() => handleRenameSubmit()}
                 disabled={isRenaming}
@@ -104,7 +107,7 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
               </Button>
             </div>
           ) : (
-            <div
+            <div 
               className="group flex items-center gap-2 cursor-pointer hover:bg-accent/50 px-2 py-1 rounded-md transition-colors min-w-0"
               onClick={() => setIsEditing(true)}
             >
@@ -127,6 +130,16 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
           variant="ghost"
           size="sm"
           className="h-8 gap-2 text-muted-foreground hover:text-foreground"
+          onClick={() => setIsInfoOpen(true)}
+          title="Project Info"
+        >
+          <Info className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline text-xs">Info</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-2 text-muted-foreground hover:text-foreground"
           onClick={handleUndo}
           disabled={isUndoing}
           title="Undo last AI action"
@@ -135,18 +148,18 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
           <span className="hidden sm:inline text-xs">Undo</span>
         </Button>
         <div className="h-4 w-px bg-border mx-1" />
-        <Button
-          variant="outline"
-          size="sm"
+        <Button 
+          variant="outline" 
+          size="sm" 
           className="h-8 gap-2 hidden sm:flex"
           onClick={onDownload}
         >
           <Download className="w-3.5 h-3.5" />
           <span className="text-xs">Export</span>
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
+        <Button 
+          variant="ghost" 
+          size="icon" 
           className="h-8 w-8 sm:hidden"
           onClick={onDownload}
           title="Export Project"
@@ -155,6 +168,13 @@ export function WorkspaceHeader({ title, onRename, onDownload, isSaving }: Works
         </Button>
         <ThemeToggle className="relative top-0 right-0" />
       </div>
+      <ProjectInfoDialog 
+        open={isInfoOpen} 
+        onOpenChange={setIsInfoOpen}
+        title={title}
+        files={files}
+        createdAt={Date.now()} // Fallback since we don't have exact date in header props
+      />
     </header>
   );
 }

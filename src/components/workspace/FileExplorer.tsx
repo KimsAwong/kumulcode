@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ChevronRight, ChevronDown, File, Folder, FolderOpen, FileJson, FileCode, FileType, Plus, FolderPlus, Trash2, Copy } from 'lucide-react';
+import { ChevronRight, ChevronDown, File, Folder, FolderOpen, FileJson, FileCode, FileType, Plus, FolderPlus, Trash2, Copy, Pencil } from 'lucide-react';
 import { useVirtualFS, type FileSystemItem } from '@/lib/virtual-fs';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -97,6 +97,7 @@ export function FileExplorer() {
   const createFile = useVirtualFS(s => s.createFile);
   const createFolder = useVirtualFS(s => s.createFolder);
   const deleteItem = useVirtualFS(s => s.deleteItem);
+  const renameItem = useVirtualFS(s => s.renameItem);
   const rootItems = useMemo(() => {
     return Object.values(files)
       .filter(f => f.parentId === 'root' || f.parentId === null)
@@ -149,6 +150,16 @@ export function FileExplorer() {
       toast.success(`Copied path: ${path}`);
     }
   };
+  const handleRename = () => {
+    if (selectedFileId && files[selectedFileId]) {
+      const currentName = files[selectedFileId].name;
+      const newName = window.prompt("Enter new name:", currentName);
+      if (newName && newName !== currentName) {
+        renameItem(selectedFileId, newName);
+        toast.success(`Renamed to ${newName}`);
+      }
+    }
+  };
   return (
     <div className="h-full flex flex-col bg-sidebar border-r border-sidebar-border">
       <div className="p-3 border-b border-sidebar-border bg-sidebar/50 backdrop-blur flex items-center justify-between">
@@ -175,10 +186,10 @@ export function FileExplorer() {
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-6 w-6" 
                   onClick={handleCopyPath}
                   disabled={!selectedFileId}
                 >
@@ -189,10 +200,24 @@ export function FileExplorer() {
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 hover:text-red-500 hover:bg-red-500/10"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-6 w-6" 
+                  onClick={handleRename}
+                  disabled={!selectedFileId}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Rename</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
+                  className="h-6 w-6 hover:text-red-500 hover:bg-red-500/10" 
                   onClick={handleDelete}
                   disabled={!selectedFileId}
                 >

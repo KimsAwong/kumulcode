@@ -18,6 +18,7 @@ interface VirtualFSStore {
   setSchema: (schema: AppSchema | undefined) => void;
   createFile: (name: string, parentId: string | null, content?: string) => string;
   createFolder: (name: string, parentId: string | null) => string;
+  renameItem: (id: string, newName: string) => void;
   selectFile: (id: string | null) => void;
   toggleFolder: (id: string) => void;
   updateFileContent: (id: string, content: string) => void;
@@ -53,6 +54,16 @@ export const useVirtualFS = create<VirtualFSStore>((set) => ({
     }));
     return id;
   },
+  renameItem: (id, newName) => set((state) => {
+    const file = state.files[id];
+    if (!file) return state;
+    return {
+      files: {
+        ...state.files,
+        [id]: { ...file, name: newName }
+      }
+    };
+  }),
   selectFile: (id) => set({ selectedFileId: id }),
   toggleFolder: (id) => set((state) => {
     const file = state.files[id];
