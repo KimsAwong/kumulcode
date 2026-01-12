@@ -1,6 +1,5 @@
 import React from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-// @ts-expect-error - Type definitions for styles might be missing or path resolution issues
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -56,7 +55,7 @@ export function SchemaViewer({ schema }: SchemaViewerProps) {
                   <div className="space-y-1">
                     <div className="font-medium">{schema.techStack?.frontend?.framework || 'React'}</div>
                     <div className="text-xs text-muted-foreground">
-                      {schema.techStack?.frontend?.language || 'TypeScript'} • {schema.techStack?.frontend?.styling || 'Tailwind'}
+                      {schema.techStack?.frontend?.language || 'TypeScript'} ��� {schema.techStack?.frontend?.styling || 'Tailwind'}
                     </div>
                   </div>
                 </div>
@@ -168,8 +167,8 @@ export function SchemaViewer({ schema }: SchemaViewerProps) {
                 {schema.backend.endpoints.map((endpoint, idx) => (
                   <div key={idx} className="flex items-start gap-3 p-2 rounded-md border bg-muted/30">
                     <Badge className={`
-                      ${endpoint.method === 'GET' ? 'bg-blue-500' :
-                        endpoint.method === 'POST' ? 'bg-green-500' :
+                      ${endpoint.method === 'GET' ? 'bg-blue-500' : 
+                        endpoint.method === 'POST' ? 'bg-green-500' : 
                         endpoint.method === 'DELETE' ? 'bg-red-500' : 'bg-yellow-500'}
                       text-white w-16 justify-center shrink-0
                     `}>

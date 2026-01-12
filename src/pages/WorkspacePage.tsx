@@ -13,6 +13,7 @@ import { downloadProjectAsZip } from '@/lib/zip-utils';
 import { toast } from 'sonner';
 import { MessageSquare, Eye } from 'lucide-react';
 import { GridPattern } from '@/components/ui/grid-pattern';
+import { DeploymentDialog } from '@/components/workspace/DeploymentDialog';
 export function WorkspacePage() {
   const { projectId } = useParams();
   const setFiles = useVirtualFS(s => s.setFiles);
@@ -22,6 +23,7 @@ export function WorkspacePage() {
   const [projectTitle, setProjectTitle] = useState('Loading...');
   const [isSaving, setIsSaving] = useState(false);
   const [customInstructions, setCustomInstructions] = useState('');
+  const [isDeployOpen, setIsDeployOpen] = useState(false);
   useEffect(() => {
     if (projectId) {
       // Switch to the correct session
@@ -109,6 +111,7 @@ export function WorkspacePage() {
           isSaving={isSaving}
           customInstructions={customInstructions}
           onUpdateSettings={handleUpdateSettings}
+          onDeploy={() => setIsDeployOpen(true)}
         />
         <div className="flex-1 overflow-hidden relative z-10">
           {isMobile ? (
@@ -142,6 +145,12 @@ export function WorkspacePage() {
             </ResizablePanelGroup>
           )}
         </div>
+        <DeploymentDialog 
+          open={isDeployOpen} 
+          onOpenChange={setIsDeployOpen} 
+          projectTitle={projectTitle} 
+          onDownload={handleDownload} 
+        />
       </div>
     </AppLayout>
   );

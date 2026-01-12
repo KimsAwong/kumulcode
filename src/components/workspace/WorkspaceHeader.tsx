@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText, Keyboard } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText, Keyboard, Rocket } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -20,6 +20,7 @@ interface WorkspaceHeaderProps {
   isSaving?: boolean;
   customInstructions?: string;
   onUpdateSettings?: (instructions: string) => Promise<void>;
+  onDeploy?: () => void;
 }
 export function WorkspaceHeader({
   title,
@@ -27,7 +28,8 @@ export function WorkspaceHeader({
   onDownload,
   isSaving,
   customInstructions = '',
-  onUpdateSettings
+  onUpdateSettings,
+  onDeploy
 }: WorkspaceHeaderProps) {
   const { projectId } = useParams();
   const [isEditing, setIsEditing] = useState(false);
@@ -100,8 +102,8 @@ export function WorkspaceHeader({
   return (
     <header className="h-14 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex items-center justify-between px-4 z-50">
       <div className="flex items-center gap-4 min-w-0">
-        <Link
-          to="/"
+        <Link 
+          to="/" 
           className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
           title="Back to Dashboard"
         >
@@ -120,9 +122,9 @@ export function WorkspaceHeader({
                 onBlur={() => handleRenameSubmit()}
                 disabled={isRenaming}
               />
-              <Button
-                size="icon"
-                variant="ghost"
+              <Button 
+                size="icon" 
+                variant="ghost" 
                 className="h-8 w-8"
                 onClick={() => handleRenameSubmit()}
                 disabled={isRenaming}
@@ -131,7 +133,7 @@ export function WorkspaceHeader({
               </Button>
             </div>
           ) : (
-            <div
+            <div 
               className="group flex items-center gap-2 cursor-pointer hover:bg-accent/50 px-2 py-1 rounded-md transition-colors min-w-0"
               onClick={() => setIsEditing(true)}
             >
@@ -217,6 +219,16 @@ export function WorkspaceHeader({
           <span className="hidden sm:inline text-xs">Undo</span>
         </Button>
         <div className="h-4 w-px bg-border mx-1" />
+        {onDeploy && (
+          <Button
+            size="sm"
+            className="h-8 gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white border-0 shadow-lg shadow-indigo-500/20"
+            onClick={onDeploy}
+          >
+            <Rocket className="w-3.5 h-3.5" />
+            <span className="text-xs font-medium">Deploy</span>
+          </Button>
+        )}
         <Button
           variant="outline"
           size="sm"
@@ -237,10 +249,10 @@ export function WorkspaceHeader({
         </Button>
         <ThemeToggle className="relative top-0 right-0" />
       </div>
-      <ProjectInfoDialog
-        open={isInfoOpen}
-        onOpenChange={setIsInfoOpen}
-        title={title}
+      <ProjectInfoDialog 
+        open={isInfoOpen} 
+        onOpenChange={setIsInfoOpen} 
+        title={title} 
         files={files}
         createdAt={Date.now()} // Fallback since we don't have exact date in header props
       />
