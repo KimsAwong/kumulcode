@@ -1,33 +1,27 @@
 import OpenAI from 'openai';
-import type { Message, ToolCall } from './types';
+import type { Message, ToolCall, FileSystemItem } from './types';
 import { getToolDefinitions, executeTool } from './tools';
 import { ChatCompletionMessageFunctionToolCall } from 'openai/resources/index.mjs';
-
 /**
  * ChatHandler - Handles all chat-related operations
- * 
- * This class encapsulates the OpenAI integration and tool execution logic,
- * making it easy for AI developers to understand and extend the functionality.
  */
 export class ChatHandler {
   private client: OpenAI;
   private model: string;
-
   constructor(aiGatewayUrl: string, apiKey: string, model: string) {
-    this.client = new OpenAI({ 
+    this.client = new OpenAI({
       baseURL: aiGatewayUrl,
       apiKey: apiKey
     });
-    console.log("BASE URL", aiGatewayUrl);
     this.model = model;
   }
-
   /**
    * Process a user message and generate AI response with optional tool usage
    */
   async processMessage(
-    message: string, 
-    conversationHistory: Message[], 
+    message: string,
+    conversationHistory: Message[],
+    fileSystem: Record<string, FileSystemItem>,
     onChunk?: (chunk: string) => void
   ): Promise<{
     content: string;
@@ -35,7 +29,6 @@ export class ChatHandler {
   }> {
     const messages = this.buildConversationMessages(message, conversationHistory);
     const toolDefinitions = await getToolDefinitions();
-    
     if (onChunk) {
       // Use streaming with callback
       const stream = await this.client.chat.completions.create({
@@ -45,12 +38,9 @@ export class ChatHandler {
         tool_choice: 'auto',
         max_completion_tokens: 16000,
         stream: true,
-        // reasoning_effort: 'low'
       });
-
-      return this.handleStreamResponse(stream, message, conversationHistory, onChunk);
+      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, onChunk);
     }
-
     // Non-streaming response
     const completion = await this.client.chat.completions.create({
       model: this.model,
@@ -60,28 +50,24 @@ export class ChatHandler {
       max_tokens: 16000,
       stream: false
     });
-
-    return this.handleNonStreamResponse(completion, message, conversationHistory);
+    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem);
   }
-
   private async handleStreamResponse(
     stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>,
     message: string,
     conversationHistory: Message[],
+    fileSystem: Record<string, FileSystemItem>,
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
     const accumulatedToolCalls: ChatCompletionMessageFunctionToolCall[] = [];
-    
     try {
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta;
-        
         if (delta?.content) {
           fullContent += delta.content;
           onChunk(delta.content);
         }
-        
         // Accumulate tool calls from streaming chunks
         if (delta?.tool_calls) {
           for (let i = 0; i < delta.tool_calls.length; i++) {
@@ -111,53 +97,50 @@ export class ChatHandler {
       console.error('Stream processing error:', error);
       throw new Error('Stream processing failed');
     }
-    
     if (accumulatedToolCalls.length > 0) {
-      const executedTools = await this.executeToolCalls(accumulatedToolCalls);
+      const executedTools = await this.executeToolCalls(accumulatedToolCalls, fileSystem);
       const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools);
       return { content: finalResponse, toolCalls: executedTools };
     }
-    
     return { content: fullContent };
   }
-
   private async handleNonStreamResponse(
     completion: OpenAI.Chat.Completions.ChatCompletion,
     message: string,
-    conversationHistory: Message[]
+    conversationHistory: Message[],
+    fileSystem: Record<string, FileSystemItem>
   ) {
     const responseMessage = completion.choices[0]?.message;
-    
     if (!responseMessage) {
       return { content: 'I apologize, but I encountered an issue processing your request.' };
     }
-
     if (!responseMessage.tool_calls) {
-      return { 
-        content: responseMessage.content || 'I apologize, but I encountered an issue.' 
+      return {
+        content: responseMessage.content || 'I apologize, but I encountered an issue.'
       };
     }
-
-    const toolCalls = await this.executeToolCalls(responseMessage.tool_calls as ChatCompletionMessageFunctionToolCall[]);
+    const toolCalls = await this.executeToolCalls(responseMessage.tool_calls as ChatCompletionMessageFunctionToolCall[], fileSystem);
     const finalResponse = await this.generateToolResponse(
-      message, 
-      conversationHistory, 
-      responseMessage.tool_calls, 
+      message,
+      conversationHistory,
+      responseMessage.tool_calls,
       toolCalls
     );
-
     return { content: finalResponse, toolCalls };
   }
-
   /**
    * Execute all tool calls from OpenAI response
    */
-  private async executeToolCalls(openAiToolCalls: ChatCompletionMessageFunctionToolCall[]): Promise<ToolCall[]> {
+  private async executeToolCalls(
+    openAiToolCalls: ChatCompletionMessageFunctionToolCall[],
+    fileSystem: Record<string, FileSystemItem>
+  ): Promise<ToolCall[]> {
     return Promise.all(
       openAiToolCalls.map(async (tc) => {
         try {
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
-          const result = await executeTool(tc.function.name, args);
+          // Pass the file system context to the tool execution
+          const result = await executeTool(tc.function.name, args, { files: fileSystem });
           return {
             id: tc.id,
             name: tc.function.name,
@@ -176,24 +159,23 @@ export class ChatHandler {
       })
     );
   }
-
   /**
    * Generate final response after tool execution
    */
   private async generateToolResponse(
-    userMessage: string, 
-    history: Message[], 
-    openAiToolCalls: OpenAI.Chat.Completions.ChatCompletionMessageToolCall[], 
+    userMessage: string,
+    history: Message[],
+    openAiToolCalls: OpenAI.Chat.Completions.ChatCompletionMessageToolCall[],
     toolResults: ToolCall[]
   ): Promise<string> {
     const followUpCompletion = await this.client.chat.completions.create({
       model: this.model,
       messages: [
         { role: 'system', content: 'You are a helpful AI assistant. Respond naturally to the tool results.' },
-        ...history.slice(-3).map(m => ({ role: m.role, content: m.content })),
+        ...history.slice(-3).map(m => ({ role: m.role as 'user' | 'assistant' | 'system', content: m.content })),
         { role: 'user', content: userMessage },
-        { 
-          role: 'assistant', 
+        {
+          role: 'assistant',
           content: null,
           tool_calls: openAiToolCalls
         },
@@ -205,30 +187,41 @@ export class ChatHandler {
       ],
       max_tokens: 16000
     });
-
     return followUpCompletion.choices[0]?.message?.content || 'Tool results processed successfully.';
   }
-
   /**
    * Build conversation messages for OpenAI API
    */
   private buildConversationMessages(userMessage: string, history: Message[]) {
     return [
-      { 
-        role: 'system' as const, 
-        content: 'You are a helpful AI assistant that helps users build and deploy web applications. You provide clear, concise guidance on development, deployment, and troubleshooting. Keep responses practical and actionable.' 
+      {
+        role: 'system' as const,
+        content: `You are Aether, an expert Full-Stack AI Architect.
+Your goal is to build, modify, and deploy web applications based on user requests.
+You have access to a Virtual File System (VFS) and can create, read, update, and delete files.
+GUIDELINES:
+1. When asked to build an app, start by creating the necessary file structure.
+2. Use 'manage_file' with action='write' to create files.
+3. Always create a 'package.json' first if starting from scratch.
+4. Use 'src/App.tsx' as the main entry point for React apps.
+5. Use Tailwind CSS for styling (already configured).
+6. Be concise in your explanations but thorough in your code.
+7. If you need to see the current files, use 'manage_file' with action='list'.
+8. If modifying a file, read it first if you're unsure of the content.
+CURRENT ENVIRONMENT:
+- React 18 + Vite
+- Tailwind CSS + shadcn/ui
+- Lucide React Icons
+- Framer Motion
+`
       },
-      ...history.slice(-5).map(m => ({ 
-        role: m.role, 
-        content: m.content 
+      ...history.slice(-10).map(m => ({
+        role: m.role as 'user' | 'assistant' | 'system',
+        content: m.content
       })),
       { role: 'user' as const, content: userMessage }
     ];
   }
-
-  /**
-   * Update the model for this chat handler
-   */
   updateModel(newModel: string): void {
     this.model = newModel;
   }

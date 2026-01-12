@@ -12,6 +12,7 @@ export interface FileSystemItem {
 interface VirtualFSStore {
   files: Record<string, FileSystemItem>;
   selectedFileId: string | null;
+  setFiles: (files: Record<string, FileSystemItem>) => void;
   createFile: (name: string, parentId: string | null, content?: string) => string;
   createFolder: (name: string, parentId: string | null) => string;
   selectFile: (id: string | null) => void;
@@ -19,69 +20,14 @@ interface VirtualFSStore {
   updateFileContent: (id: string, content: string) => void;
   deleteItem: (id: string) => void;
 }
-// Initial mock data to populate the explorer
+// Initial empty state (will be hydrated from backend)
 const initialFiles: Record<string, FileSystemItem> = {
-  'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true },
-  'src': { id: 'src', name: 'src', type: 'folder', parentId: 'root', isOpen: true },
-  'components': { id: 'components', name: 'components', type: 'folder', parentId: 'src', isOpen: false },
-  'App.tsx': { 
-    id: 'App.tsx', 
-    name: 'App.tsx', 
-    type: 'file', 
-    parentId: 'src', 
-    content: `import React from 'react';
-import { Button } from '@/components/ui/button';
-export default function App() {
-  return (
-    <div className="p-4">
-      <h1 className="text-2xl font-bold mb-4">Hello World</h1>
-      <Button>Click me</Button>
-    </div>
-  );
-}` 
-  },
-  'index.css': { 
-    id: 'index.css', 
-    name: 'index.css', 
-    type: 'file', 
-    parentId: 'src', 
-    content: `@tailwind base;
-@tailwind components;
-@tailwind utilities;` 
-  },
-  'main.tsx': { 
-    id: 'main.tsx', 
-    name: 'main.tsx', 
-    type: 'file', 
-    parentId: 'src', 
-    content: `import React from 'react';
-import ReactDOM from 'react-dom/client';
-import App from './App';
-import './index.css';
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);` 
-  },
-  'package.json': {
-    id: 'package.json',
-    name: 'package.json',
-    type: 'file',
-    parentId: 'root',
-    content: `{
-  "name": "my-app",
-  "version": "1.0.0",
-  "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
-  }
-}`
-  }
+  'root': { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true }
 };
 export const useVirtualFS = create<VirtualFSStore>((set) => ({
   files: initialFiles,
-  selectedFileId: 'App.tsx',
+  selectedFileId: null,
+  setFiles: (files) => set({ files }),
   createFile: (name, parentId, content = '') => {
     const id = uuidv4();
     set((state) => ({
@@ -126,7 +72,6 @@ export const useVirtualFS = create<VirtualFSStore>((set) => ({
   deleteItem: (id) => set((state) => {
     const newFiles = { ...state.files };
     delete newFiles[id];
-    // Note: In a real implementation, we would recursively delete children
     return { files: newFiles };
   }),
 }));

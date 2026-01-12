@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ChevronRight, ChevronDown, File, Folder, FolderOpen } from 'lucide-react';
+import { ChevronRight, ChevronDown, File, Folder, FolderOpen, FileJson, FileCode, FileType } from 'lucide-react';
 import { useVirtualFS, type FileSystemItem } from '@/lib/virtual-fs';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -11,13 +11,19 @@ interface FileTreeNodeProps {
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
 }
-const FileTreeNode = ({ 
-  item, 
-  level, 
-  files, 
-  selectedId, 
-  onSelect, 
-  onToggle 
+const getFileIcon = (name: string) => {
+  if (name.endsWith('.tsx') || name.endsWith('.ts')) return <FileCode className="w-4 h-4 text-blue-400" />;
+  if (name.endsWith('.css')) return <FileType className="w-4 h-4 text-sky-300" />;
+  if (name.endsWith('.json')) return <FileJson className="w-4 h-4 text-yellow-400" />;
+  return <File className="w-4 h-4 text-muted-foreground" />;
+};
+const FileTreeNode = ({
+  item,
+  level,
+  files,
+  selectedId,
+  onSelect,
+  onToggle
 }: FileTreeNodeProps) => {
   const isSelected = selectedId === item.id;
   const children = useMemo(() => {
@@ -40,24 +46,24 @@ const FileTreeNode = ({
     <div>
       <div
         className={cn(
-          "flex items-center py-1 px-2 cursor-pointer hover:bg-accent/50 transition-colors text-sm select-none",
+          "flex items-center py-1.5 px-2 cursor-pointer hover:bg-accent/50 transition-colors text-sm select-none rounded-sm mx-1",
           isSelected && "bg-accent text-accent-foreground font-medium"
         )}
         style={{ paddingLeft: `${level * 12 + 8}px` }}
         onClick={handleClick}
       >
-        <span className="mr-1.5 opacity-70">
+        <span className="mr-1.5 opacity-70 shrink-0">
           {item.type === 'folder' ? (
-            item.isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />
+            item.isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />
           ) : (
-            <span className="w-4 h-4 inline-block" />
+            <span className="w-3.5 h-3.5 inline-block" />
           )}
         </span>
-        <span className="mr-2 text-blue-500">
+        <span className="mr-2 shrink-0">
           {item.type === 'folder' ? (
-            item.isOpen ? <FolderOpen className="w-4 h-4" /> : <Folder className="w-4 h-4" />
+            item.isOpen ? <FolderOpen className="w-4 h-4 text-blue-500" /> : <Folder className="w-4 h-4 text-blue-500" />
           ) : (
-            <File className="w-4 h-4 text-muted-foreground" />
+            getFileIcon(item.name)
           )}
         </span>
         <span className="truncate">{item.name}</span>
@@ -95,22 +101,30 @@ export function FileExplorer() {
   }, [files]);
   return (
     <div className="h-full flex flex-col bg-sidebar border-r border-sidebar-border">
-      <div className="p-3 border-b border-sidebar-border">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Explorer</h3>
+      <div className="p-3 border-b border-sidebar-border bg-sidebar/50 backdrop-blur">
+        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+          <Folder className="w-3 h-3" /> Explorer
+        </h3>
       </div>
       <ScrollArea className="flex-1">
         <div className="py-2">
-          {rootItems.map(item => (
-            <FileTreeNode
-              key={item.id}
-              item={item}
-              level={0}
-              files={files}
-              selectedId={selectedFileId}
-              onSelect={selectFile}
-              onToggle={toggleFolder}
-            />
-          ))}
+          {rootItems.length === 0 ? (
+            <div className="p-4 text-center text-xs text-muted-foreground">
+              No files yet. Ask Aether to create some!
+            </div>
+          ) : (
+            rootItems.map(item => (
+              <FileTreeNode
+                key={item.id}
+                item={item}
+                level={0}
+                files={files}
+                selectedId={selectedFileId}
+                onSelect={selectFile}
+                onToggle={toggleFolder}
+              />
+            ))
+          )}
         </div>
       </ScrollArea>
     </div>

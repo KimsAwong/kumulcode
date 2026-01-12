@@ -1,6 +1,6 @@
 import React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor } from 'lucide-react';
+import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileExplorer } from './FileExplorer';
 import { CodeBlock } from '@/components/ui/code-block';
@@ -12,7 +12,7 @@ export function PreviewPanel() {
   const selectedFile = selectedFileId ? files[selectedFileId] : null;
   return (
     <div className="h-full flex flex-col bg-background">
-      <Tabs defaultValue="preview" className="flex-1 flex flex-col h-full">
+      <Tabs defaultValue="code" className="flex-1 flex flex-col h-full">
         <div className="flex items-center justify-between px-4 py-2 border-b bg-muted/20">
           <TabsList className="h-8">
             <TabsTrigger value="preview" className="text-xs px-3 h-7 data-[state=active]:bg-background">
@@ -45,14 +45,15 @@ export function PreviewPanel() {
         </div>
         <TabsContent value="preview" className="flex-1 m-0 relative bg-white dark:bg-zinc-950">
           <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
-            <div className="text-center space-y-4">
-              <div className="w-16 h-16 mx-auto rounded-2xl bg-muted flex items-center justify-center">
-                <Eye className="w-8 h-8 opacity-50" />
+            <div className="text-center space-y-4 p-8">
+              <div className="w-20 h-20 mx-auto rounded-3xl bg-muted/50 flex items-center justify-center border border-dashed">
+                <Terminal className="w-10 h-10 opacity-50" />
               </div>
               <div>
-                <h3 className="font-medium text-foreground">App Preview</h3>
-                <p className="text-sm max-w-xs mx-auto mt-1">
-                  The live preview will appear here once the application code is generated.
+                <h3 className="font-medium text-foreground text-lg">Live Preview Engine</h3>
+                <p className="text-sm max-w-sm mx-auto mt-2 text-muted-foreground">
+                  The live preview engine will be activated in the next phase. 
+                  Currently, you can view the generated code in the "Code" tab.
                 </p>
               </div>
             </div>
@@ -60,29 +61,32 @@ export function PreviewPanel() {
         </TabsContent>
         <TabsContent value="code" className="flex-1 m-0 h-full overflow-hidden">
           <ResizablePanelGroup direction="horizontal" className="h-full">
-            <ResizablePanel defaultSize={20} minSize={15} maxSize={30}>
+            <ResizablePanel defaultSize={25} minSize={15} maxSize={40} className="bg-sidebar">
               <FileExplorer />
             </ResizablePanel>
             <ResizableHandle />
-            <ResizablePanel defaultSize={80}>
-              <div className="h-full flex flex-col">
+            <ResizablePanel defaultSize={75}>
+              <div className="h-full flex flex-col bg-[#1e1e1e]">
                 {selectedFile ? (
                   <div className="flex-1 flex flex-col min-h-0">
-                    <div className="px-4 py-2 border-b bg-muted/10 flex items-center gap-2 text-sm text-muted-foreground">
-                      <Code2 className="w-4 h-4" />
-                      <span className="text-foreground font-medium">{selectedFile.name}</span>
+                    <div className="px-4 py-2 border-b border-white/10 bg-[#1e1e1e] flex items-center gap-2 text-sm text-muted-foreground">
+                      <Code2 className="w-4 h-4 text-blue-400" />
+                      <span className="text-gray-200 font-medium">{selectedFile.name}</span>
                     </div>
-                    <div className="flex-1 overflow-auto bg-[#1e1e1e]">
-                      <CodeBlock 
-                        code={selectedFile.content || ''} 
-                        language={selectedFile.name.endsWith('.css') ? 'css' : 'typescript'}
-                        className="min-h-full rounded-none"
+                    <div className="flex-1 overflow-auto custom-scrollbar">
+                      <CodeBlock
+                        code={selectedFile.content || ''}
+                        language={selectedFile.name.endsWith('.css') ? 'css' : selectedFile.name.endsWith('.json') ? 'json' : 'typescript'}
+                        className="min-h-full rounded-none bg-[#1e1e1e] !p-0 !m-0"
                       />
                     </div>
                   </div>
                 ) : (
                   <div className="flex-1 flex items-center justify-center text-muted-foreground">
-                    <p>Select a file to view its content</p>
+                    <div className="text-center">
+                      <Code2 className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                      <p>Select a file to view its content</p>
+                    </div>
                   </div>
                 )}
               </div>

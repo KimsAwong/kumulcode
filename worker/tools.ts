@@ -1,8 +1,6 @@
-import type { WeatherResult, ErrorResult } from './types';
+import type { WeatherResult, ErrorResult, FileSystemItem } from './types';
 import { mcpManager } from './mcp-client';
-
 export type ToolResult = WeatherResult | { content: string } | ErrorResult;
-
 interface SerpApiResponse {
   knowledge_graph?: { title?: string; description?: string; source?: { link?: string } };
   answer_box?: { answer?: string; snippet?: string; title?: string; link?: string };
@@ -10,7 +8,6 @@ interface SerpApiResponse {
   local_results?: Array<{ title?: string; address?: string; phone?: string; rating?: number }>;
   error?: string;
 }
-
 const customTools = [
   {
     type: 'function' as const,
@@ -39,14 +36,110 @@ const customTools = [
         required: []
       }
     }
+  },
+  {
+    type: 'function' as const,
+    function: {
+      name: 'manage_file',
+      description: 'Create, update, read, delete, or list files in the project. Use this to build the application.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { 
+            type: 'string', 
+            enum: ['write', 'read', 'delete', 'list'],
+            description: 'The action to perform. "write" creates or updates a file. "list" shows the file tree.' 
+          },
+          path: { 
+            type: 'string', 
+            description: 'The file path (e.g., "src/components/Button.tsx"). Required for write, read, delete.' 
+          },
+          content: { 
+            type: 'string', 
+            description: 'The content of the file. Required for "write" action.' 
+          }
+        },
+        required: ['action']
+      }
+    }
   }
 ];
-
 export async function getToolDefinitions() {
   const mcpTools = await mcpManager.getToolDefinitions();
   return [...customTools, ...mcpTools];
 }
-
+// --- File System Helpers ---
+function getPathParts(path: string): string[] {
+  return path.split('/').filter(p => p.length > 0);
+}
+function findItemByPath(files: Record<string, FileSystemItem>, path: string): FileSystemItem | null {
+  const parts = getPathParts(path);
+  let currentParentId: string | null = 'root';
+  // If root doesn't exist, we assume virtual root
+  if (!files['root']) return null;
+  let currentItem: FileSystemItem | null = files['root'];
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    // Find child with this name and currentParentId
+    const child = Object.values(files).find(
+      f => f.parentId === currentParentId && f.name === part
+    );
+    if (!child) return null;
+    currentItem = child;
+    currentParentId = child.id;
+  }
+  return currentItem;
+}
+function generateId(): string {
+  return crypto.randomUUID();
+}
+function ensureDirectoryExists(files: Record<string, FileSystemItem>, path: string): string {
+  const parts = getPathParts(path);
+  // Remove filename
+  parts.pop(); 
+  let currentParentId: string | null = 'root';
+  // Ensure root exists
+  if (!files['root']) {
+    files['root'] = { id: 'root', name: 'root', type: 'folder', parentId: null, isOpen: true };
+  }
+  for (const part of parts) {
+    const existing: FileSystemItem | undefined = Object.values(files).find(
+      f => f.parentId === currentParentId && f.name === part && f.type === 'folder'
+    );
+    if (existing) {
+      currentParentId = existing.id;
+    } else {
+      const newId = generateId();
+      files[newId] = {
+        id: newId,
+        name: part,
+        type: 'folder',
+        parentId: currentParentId,
+        isOpen: true
+      };
+      currentParentId = newId;
+    }
+  }
+  return currentParentId!;
+}
+function generateFileTree(files: Record<string, FileSystemItem>, parentId: string | null = 'root', indent = ''): string {
+  if (!files['root'] && parentId === 'root') return 'Empty project';
+  const children = Object.values(files)
+    .filter(f => f.parentId === parentId)
+    .sort((a, b) => {
+      if (a.type === b.type) return a.name.localeCompare(b.name);
+      return a.type === 'folder' ? -1 : 1;
+    });
+  let output = '';
+  for (const child of children) {
+    output += `${indent}${child.name}${child.type === 'folder' ? '/' : ''}\n`;
+    if (child.type === 'folder') {
+      output += generateFileTree(files, child.id, indent + '  ');
+    }
+  }
+  return output;
+}
+// --- Search Helpers ---
 const createSearchUrl = (query: string, apiKey: string, numResults: number) => {
   const url = new URL('https://serpapi.com/search');
   url.searchParams.set('engine', 'google');
@@ -55,16 +148,13 @@ const createSearchUrl = (query: string, apiKey: string, numResults: number) => {
   url.searchParams.set('num', Math.min(numResults, 10).toString());
   return url.toString();
 };
-
 const formatSearchResults = (data: SerpApiResponse, query: string, numResults: number): string => {
   const results: string[] = [];
-  
   // Knowledge graph
   if (data.knowledge_graph?.title && data.knowledge_graph.description) {
     results.push(`**${data.knowledge_graph.title}**\n${data.knowledge_graph.description}`);
     if (data.knowledge_graph.source?.link) results.push(`Source: ${data.knowledge_graph.source.link}`);
   }
-  
   // Answer box
   if (data.answer_box) {
     const { answer, snippet, title, link } = data.answer_box;
@@ -72,7 +162,6 @@ const formatSearchResults = (data: SerpApiResponse, query: string, numResults: n
     else if (snippet) results.push(`**${title || 'Answer'}**: ${snippet}`);
     if (link) results.push(`Source: ${link}`);
   }
-  
   // Organic results
   if (data.organic_results?.length) {
     results.push('\n**Search Results:**');
@@ -85,56 +174,32 @@ const formatSearchResults = (data: SerpApiResponse, query: string, numResults: n
       }
     });
   }
-  
-  // Local results
-  if (data.local_results?.length) {
-    results.push('\n**Local Results:**');
-    data.local_results.slice(0, 3).forEach((result, index) => {
-      if (result.title) {
-        const text = [`${index + 1}. **${result.title}**`];
-        if (result.address) text.push(`   Address: ${result.address}`);
-        if (result.phone) text.push(`   Phone: ${result.phone}`);
-        if (result.rating) text.push(`   Rating: ${result.rating} stars`);
-        results.push(text.join('\n'));
-      }
-    });
-  }
-  
-  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}` 
-    : `No results found for "${query}". Try: https://www.google.com/search?q=${encodeURIComponent(query)}`;
+  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}`
+    : `No results found for "${query}".`;
 };
-
 async function performWebSearch(query: string, numResults = 5): Promise<string> {
   const apiKey = process.env.SERPAPI_KEY;
   if (!apiKey) {
-    return `🔍 Web search requires SerpAPI key. Get one at https://serpapi.com/\nFallback: https://www.google.com/search?q=${encodeURIComponent(query)}`;
+    return `🔍 Web search requires SerpAPI key.`;
   }
-
   try {
     const response = await fetch(createSearchUrl(query, apiKey, numResults), {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WebBot/1.0)', 'Accept': 'application/json' },
       signal: AbortSignal.timeout(15000)
     });
-
     if (!response.ok) throw new Error(`SerpAPI returned ${response.status}`);
-    
     const data: SerpApiResponse = await response.json();
     if (data.error) throw new Error(`SerpAPI error: ${data.error}`);
-    
     return formatSearchResults(data, query, numResults);
   } catch (error) {
-    const isTimeout = error instanceof Error && error.message.includes('timeout');
-    const fallback = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
-    return `Search failed: ${isTimeout ? 'timeout' : 'API error'}. Try: ${fallback}`;
+    return `Search failed: ${error instanceof Error ? error.message : 'Unknown error'}`;
   }
 }
-
 const extractTextFromHtml = (html: string): string => html
   .replace(/<(script|style|noscript)[^>]*>[\s\S]*?<\/\1>/gi, '')
   .replace(/<[^>]*>/g, ' ')
   .replace(/\s+/g, ' ')
   .trim();
-
 async function fetchWebContent(url: string): Promise<string> {
   try {
     new URL(url); // Validate
@@ -142,23 +207,23 @@ async function fetchWebContent(url: string): Promise<string> {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WebBot/1.0)' },
       signal: AbortSignal.timeout(10000)
     });
-
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.includes('text/')) throw new Error('Unsupported content type');
-
     const html = await response.text();
     const text = extractTextFromHtml(html);
-    
-    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}` 
+    return text.length ? `Content from ${url}:\n\n${text.slice(0, 4000)}${text.length > 4000 ? '...' : ''}`
       : `No readable content found at ${url}`;
   } catch (error) {
     throw new Error(`Failed to fetch: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
 }
-
-export async function executeTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+// --- Main Execution ---
+export async function executeTool(
+  name: string, 
+  args: Record<string, unknown>, 
+  context?: { files: Record<string, FileSystemItem> }
+): Promise<ToolResult> {
   try {
     switch (name) {
       case 'get_weather':
@@ -168,7 +233,6 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
           condition: ['Sunny', 'Cloudy', 'Rainy', 'Snowy'][Math.floor(Math.random() * 4)],
           humidity: Math.floor(Math.random() * 100)
         };
-      
       case 'web_search': {
         const { query, url, num_results = 5 } = args;
         if (typeof url === 'string') {
@@ -181,7 +245,57 @@ export async function executeTool(name: string, args: Record<string, unknown>): 
         }
         return { error: 'Either query or url parameter is required' };
       }
-      
+      case 'manage_file': {
+        if (!context || !context.files) {
+          return { error: 'File system context not available' };
+        }
+        const action = args.action as string;
+        const path = args.path as string;
+        const content = args.content as string;
+        if (action === 'list') {
+          const tree = generateFileTree(context.files);
+          return { content: `Project Files:\n${tree}` };
+        }
+        if (!path) return { error: 'Path is required for this action' };
+        if (action === 'read') {
+          const item = findItemByPath(context.files, path);
+          if (!item) return { error: `File not found: ${path}` };
+          if (item.type === 'folder') return { error: `Path is a directory: ${path}` };
+          return { content: item.content || '(empty)' };
+        }
+        if (action === 'write') {
+          if (typeof content !== 'string') return { error: 'Content is required for write' };
+          const parentId = ensureDirectoryExists(context.files, path);
+          const filename = getPathParts(path).pop()!;
+          // Check if file exists to update, or create new
+          const existing = Object.values(context.files).find(
+            f => f.parentId === parentId && f.name === filename
+          );
+          if (existing) {
+            if (existing.type === 'folder') return { error: `Cannot write to folder: ${path}` };
+            existing.content = content;
+            return { content: `Updated file: ${path}` };
+          } else {
+            const newId = generateId();
+            context.files[newId] = {
+              id: newId,
+              name: filename,
+              type: 'file',
+              parentId,
+              content
+            };
+            return { content: `Created file: ${path}` };
+          }
+        }
+        if (action === 'delete') {
+          const item = findItemByPath(context.files, path);
+          if (!item) return { error: `File not found: ${path}` };
+          // Simple delete (orphans children if folder - in real app we'd recurse)
+          delete context.files[item.id];
+          return { content: `Deleted: ${path}` };
+        }
+        return { error: `Unknown action: ${action}` };
+      }
       default: {
         const content = await mcpManager.executeTool(name, args);
         return { content };

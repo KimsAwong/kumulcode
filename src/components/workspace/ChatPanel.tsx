@@ -1,39 +1,46 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, User, Sparkles, Paperclip, Mic } from 'lucide-react';
+import { Send, Bot, User, Sparkles, Paperclip, Mic, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
-interface Message {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: number;
-}
+import { chatService, renderToolCall } from '@/lib/chat';
+import { useVirtualFS } from '@/lib/virtual-fs';
+import type { Message } from '../../../worker/types';
 export function ChatPanel() {
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      role: 'assistant',
-      content: "Hi! I'm Aether. Describe the app you want to build, and I'll help you create it.",
-      timestamp: Date.now()
-    }
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
+  const [streamingContent, setStreamingContent] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Zustand selectors
+  const setFiles = useVirtualFS(s => s.setFiles);
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isTyping]);
+  }, [messages, isTyping, streamingContent]);
+  // Load initial messages
+  useEffect(() => {
+    const loadMessages = async () => {
+      const response = await chatService.getMessages();
+      if (response.success && response.data) {
+        setMessages(response.data.messages);
+        if (response.data.files) {
+          setFiles(response.data.files);
+        }
+      }
+    };
+    loadMessages();
+  }, [setFiles]);
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim()) return;
+    if (!input.trim() || isTyping) return;
     const userMsg: Message = {
-      id: Date.now().toString(),
+      id: crypto.randomUUID(),
       role: 'user',
       content: input.trim(),
       timestamp: Date.now()
@@ -41,17 +48,27 @@ export function ChatPanel() {
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setIsTyping(true);
-    // Mock AI response
-    setTimeout(() => {
-      const aiMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: "I'm analyzing your request. In a real scenario, I would be generating files now based on your prompt.",
-        timestamp: Date.now()
-      };
-      setMessages(prev => [...prev, aiMsg]);
+    setStreamingContent('');
+    try {
+      const response = await chatService.sendMessage(
+        userMsg.content!, 
+        undefined, 
+        (chunk) => {
+          setStreamingContent(prev => prev + chunk);
+        }
+      );
+      if (response.success && response.data) {
+        setMessages(response.data.messages);
+        if (response.data.files) {
+          setFiles(response.data.files);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to send message:', error);
+    } finally {
       setIsTyping(false);
-    }, 1500);
+      setStreamingContent('');
+    }
   };
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -103,11 +120,26 @@ export function ChatPanel() {
                 )}>
                   <div className={cn(
                     "px-4 py-3 rounded-2xl text-sm shadow-sm",
-                    msg.role === 'user' 
-                      ? "bg-primary text-primary-foreground rounded-tr-sm" 
+                    msg.role === 'user'
+                      ? "bg-primary text-primary-foreground rounded-tr-sm"
                       : "bg-muted/50 border rounded-tl-sm"
                   )}>
                     <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
+                    {msg.toolCalls && msg.toolCalls.length > 0 && (
+                      <div className="mt-3 pt-3 border-t border-current/10">
+                        <div className="flex items-center gap-1 mb-2 text-xs opacity-70 font-medium">
+                          <Wrench className="w-3 h-3" />
+                          Actions taken:
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {msg.toolCalls.map((tool, idx) => (
+                            <Badge key={idx} variant="secondary" className="text-[10px] px-2 py-0.5 h-5 bg-background/50 backdrop-blur border">
+                              {renderToolCall(tool)}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                   <span className="text-[10px] text-muted-foreground mt-1 opacity-50 px-1">
                     {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -116,8 +148,29 @@ export function ChatPanel() {
               </motion.div>
             ))}
           </AnimatePresence>
-          {isTyping && (
-            <motion.div 
+          {/* Streaming Message Indicator */}
+          {isTyping && streamingContent && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex gap-4"
+            >
+              <Avatar className="w-8 h-8 border bg-blue-600 border-blue-600">
+                <AvatarFallback className="bg-transparent text-white">
+                  <Bot className="w-4 h-4" />
+                </AvatarFallback>
+              </Avatar>
+              <div className="bg-muted/50 border px-4 py-3 rounded-2xl rounded-tl-sm max-w-[85%]">
+                <p className="whitespace-pre-wrap leading-relaxed text-sm">
+                  {streamingContent}
+                  <span className="inline-block w-1.5 h-4 ml-1 align-middle bg-blue-500 animate-pulse" />
+                </p>
+              </div>
+            </motion.div>
+          )}
+          {/* Loading Indicator (if no streaming content yet) */}
+          {isTyping && !streamingContent && (
+            <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               className="flex gap-4"
@@ -150,10 +203,11 @@ export function ChatPanel() {
               placeholder="Describe the app you want to build..."
               className="min-h-[44px] max-h-32 w-full resize-none bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 px-2 py-2.5 text-sm"
               rows={1}
+              disabled={isTyping}
             />
             <div className="flex gap-1 shrink-0">
               {input.trim() ? (
-                <Button type="submit" size="icon" className="h-9 w-9 bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
+                <Button type="submit" size="icon" className="h-9 w-9 bg-blue-600 hover:bg-blue-700 text-white shadow-sm" disabled={isTyping}>
                   <Send className="w-4 h-4" />
                 </Button>
               ) : (

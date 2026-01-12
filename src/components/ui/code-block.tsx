@@ -8,14 +8,14 @@ interface CodeBlockProps {
   className?: string;
   showLineNumbers?: boolean;
 }
-export function CodeBlock({ 
-  code, 
-  language = 'typescript', 
+export function CodeBlock({
+  code,
+  language = 'typescript',
   className,
-  showLineNumbers = true 
+  showLineNumbers = true
 }: CodeBlockProps) {
   return (
-    <div className={cn("rounded-md overflow-hidden text-sm", className)}>
+    <div className={cn("text-sm h-full", className)}>
       <SyntaxHighlighter
         language={language}
         style={vscDarkPlus}
@@ -25,6 +25,7 @@ export function CodeBlock({
           background: '#1e1e1e',
           fontSize: '0.875rem',
           lineHeight: '1.5',
+          height: '100%',
         }}
         showLineNumbers={showLineNumbers}
         wrapLines={true}
