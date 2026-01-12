@@ -1,5 +1,5 @@
 {
-  "name": "aether-app-architect-tgr47heg",
+  "name": "vite-cfagents-runner",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,8 +9,7 @@
     "lint": "eslint --cache -f json --quiet .",
     "preview": "bun run build && vite preview --host 0.0.0.0 --port ${PORT:-4173}",
     "deploy": "bun run build && wrangler deploy",
-    "cf-typegen": "wrangler types",
-    "prepare": "bun .bootstrap.js || true"
+    "cf-typegen": "wrangler types"
   },
   "dependencies": {
     "@cloudflare/workers-types": "^4.20250807.0",
@@ -20,6 +19,7 @@
     "@hookform/resolvers": "^5.1.1",
     "@modelcontextprotocol/sdk": "^1.16.0",
     "@modelcontextprotocol/server-filesystem": "^2025.7.1",
+    "@monaco-editor/react": "^4.6.0",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",
     "@radix-ui/react-aspect-ratio": "^1.1.7",
@@ -51,6 +51,7 @@
     "@typescript-eslint/eslint-plugin": "^8.38.0",
     "@typescript-eslint/parser": "^8.38.0",
     "agents": "^0.0.109",
+    "canvas-confetti": "^1.9.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -77,6 +78,7 @@
     "react-router-dom": "6.30.0",
     "react-select": "^5.10.2",
     "react-swipeable": "^7.0.2",
+    "react-syntax-highlighter": "^15.5.0",
     "react-use": "^17.6.0",
     "recharts": "2.15.4",
     "sonner": "^2.0.6",
