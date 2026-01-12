@@ -40,7 +40,7 @@ const RefreshButton = () => {
 // Build Status Overlay Component
 const PreviewStatus = () => {
   const { sandpack } = useSandpack();
-  const isBuilding = sandpack.status === 'bundling' || sandpack.status === 'initial';
+  const isBuilding = sandpack.status === 'running' || sandpack.status === 'initial';
   if (!isBuilding) return null;
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm transition-all duration-300">
