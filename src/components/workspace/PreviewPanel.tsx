@@ -118,7 +118,7 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
   // Transform VFS to Sandpack format
   const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
   const dependencies = useMemo(() => getDependencies(files), [files]);
-  // Determine template
+  // Determine template - Prioritize schema framework
   const template = useMemo(() => 
     getSandpackTemplate(appSchema?.techStack?.frontend?.framework, files),
     [appSchema?.techStack?.frontend?.framework, files]
@@ -231,9 +231,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
                           className={cn("h-6 w-6 rounded-sm", viewport === 'desktop' && "bg-accent text-accent-foreground")}
                           onClick={() => setViewport('desktop')}
                           disabled={isMobileOnly}
@@ -244,9 +244,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                       {isMobileOnly && <TooltipContent>Locked: Mobile-only project</TooltipContent>}
                     </Tooltip>
                   </TooltipProvider>
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className={cn("h-6 w-6 rounded-sm", viewport === 'tablet' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('tablet')}
                     title="Tablet View"
@@ -254,9 +254,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   >
                     <Tablet className="w-3.5 h-3.5" />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className={cn("h-6 w-6 rounded-sm", viewport === 'mobile' && "bg-accent text-accent-foreground")}
                     onClick={() => setViewport('mobile')}
                     title="Mobile View"
@@ -265,9 +265,9 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   </Button>
                 </div>
                 {viewport !== 'desktop' && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className="h-7 w-7 rounded-sm"
                     onClick={toggleOrientation}
                     title="Rotate Device"
@@ -276,18 +276,18 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   </Button>
                 )}
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
                   className={cn("h-7 w-7 rounded-sm", showConsole && "bg-accent text-accent-foreground")}
                   onClick={() => setShowConsole(!showConsole)}
                   title="Toggle Console"
                 >
                   <Terminal className="w-3.5 h-3.5" />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <Button 
+                  variant="ghost" 
+                  size="icon" 
                   className="h-7 w-7 rounded-sm"
                   onClick={handleOpenExternal}
                   title="Open in New Window"
@@ -295,8 +295,8 @@ export function PreviewPanel({ onRefactor }: PreviewPanelProps) {
                   <ExternalLink className="w-3.5 h-3.5" />
                 </Button>
                 <div className="h-4 w-px bg-border mx-1" />
-                <Button
-                  size="sm"
+                <Button 
+                  size="sm" 
                   className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
                   onClick={() => setKey(k => k + 1)}
                 >

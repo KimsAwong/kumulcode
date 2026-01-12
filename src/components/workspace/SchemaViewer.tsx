@@ -13,7 +13,7 @@ import {
   Shield, AlertTriangle, Lock, Key, Plus, Trash2, Save, Loader2
 } from 'lucide-react';
 import type { AppSchema, TechStack, PlatformTarget, ProjectConstraint } from '../../../worker/types';
-import { cn } from '@/lib/utils';
+import { cn, formatTechStack } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { chatService } from '@/lib/chat';
@@ -65,14 +65,22 @@ export function SchemaViewer({ schema, onRefactor }: SchemaViewerProps) {
   };
   const handleRefactor = () => {
     if (!onRefactor || !pendingStack) return;
-    const prompt = `Refactor the application to use the following tech stack:
-Frontend: ${pendingStack.frontend.framework} (${pendingStack.frontend.language}) with ${pendingStack.frontend.styling}
-Backend: ${pendingStack.backend.runtime} using ${pendingStack.backend.framework}
-Database: ${pendingStack.database.type} with ${pendingStack.database.orm}
-Please update the schema and regenerate the code accordingly.`;
+    const formattedStack = formatTechStack(pendingStack);
+    const prompt = `⚠️ ARCHITECTURAL REFACTOR REQUEST ⚠️
+I have updated the Technology Stack in the blueprint. 
+Please analyze the new requirements and regenerate the codebase to match.
+NEW TECH STACK:
+${formattedStack}
+INSTRUCTIONS:
+1. Update the project structure to support this stack.
+2. Rewrite configuration files (package.json, vite.config.ts, etc.).
+3. Refactor existing components to match the new framework/language.
+4. Ensure all constraints in the schema are respected.`;
     setIsRefactoring(true);
     onRefactor(prompt);
-    toast.info("Refactoring request sent to AI...");
+    toast.success("Architectural Refactor Initiated", {
+      description: "AI is analyzing the new stack..."
+    });
     setTimeout(() => setIsRefactoring(false), 2000);
   };
   // --- Interactive Schema Updates ---
@@ -100,7 +108,7 @@ Please update the schema and regenerate the code accordingly.`;
       newTargets = currentTargets.filter(t => t.name !== targetName);
     } else {
       // Add default config for the target
-      const defaults: Partial<PlatformTarget> = {
+      const defaults: Record<string, { framework: string; language: string }> = {
         web: { framework: 'React', language: 'TypeScript' },
         ios: { framework: 'React Native', language: 'TypeScript' },
         android: { framework: 'React Native', language: 'TypeScript' },
@@ -155,17 +163,17 @@ Please update the schema and regenerate the code accordingly.`;
             {isSaving && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
             {hasChanges && (
               <>
-                <Button
-                  size="sm"
-                  variant="outline"
+                <Button 
+                  size="sm" 
+                  variant="outline" 
                   onClick={handleReset}
                   disabled={isRefactoring}
                   title="Reset changes"
                 >
                   <RotateCcw className="w-4 h-4" />
                 </Button>
-                <Button
-                  size="sm"
+                <Button 
+                  size="sm" 
                   onClick={handleRefactor}
                   disabled={isRefactoring}
                   className="bg-indigo-600 hover:bg-indigo-700 text-white gap-2"
@@ -180,7 +188,7 @@ Please update the schema and regenerate the code accordingly.`;
         {/* Pipeline Stepper */}
         <div className="relative flex items-center justify-between px-2">
           <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-0.5 bg-muted -z-10" />
-          <div className={cn("absolute left-0 top-1/2 -translate-y-1/2 h-0.5 bg-indigo-500 -z-10 transition-all duration-500",
+          <div className={cn("absolute left-0 top-1/2 -translate-y-1/2 h-0.5 bg-indigo-500 -z-10 transition-all duration-500", 
             currentStep === 1 ? "w-0" : currentStep === 2 ? "w-1/3" : currentStep === 3 ? "w-2/3" : "w-full"
           )} />
           {['Planning', 'Spec Defined', 'Building', 'Complete'].map((step, idx) => {
@@ -304,7 +312,7 @@ Please update the schema and regenerate the code accordingly.`;
                   </SelectContent>
                 </Select>
                 <Input 
-                  placeholder="Describe constraint (e.g. 'Do not use jQuery')" 
+                  placeholder="Describe constraint (e.g. 'Do not use jQuery')"
                   value={newConstraintDesc}
                   onChange={(e) => setNewConstraintDesc(e.target.value)}
                   className="flex-1 bg-background"
@@ -402,8 +410,8 @@ Please update the schema and regenerate the code accordingly.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
-                      <Select
-                        value={pendingStack.frontend.framework}
+                      <Select 
+                        value={pendingStack.frontend.framework} 
                         onValueChange={(v) => handleStackChange('frontend', 'framework', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -419,8 +427,8 @@ Please update the schema and regenerate the code accordingly.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Styling</label>
-                      <Select
-                        value={pendingStack.frontend.styling}
+                      <Select 
+                        value={pendingStack.frontend.styling} 
                         onValueChange={(v) => handleStackChange('frontend', 'styling', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -443,8 +451,8 @@ Please update the schema and regenerate the code accordingly.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Runtime</label>
-                      <Select
-                        value={pendingStack.backend.runtime}
+                      <Select 
+                        value={pendingStack.backend.runtime} 
                         onValueChange={(v) => handleStackChange('backend', 'runtime', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -459,8 +467,8 @@ Please update the schema and regenerate the code accordingly.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Framework</label>
-                      <Select
-                        value={pendingStack.backend.framework}
+                      <Select 
+                        value={pendingStack.backend.framework} 
                         onValueChange={(v) => handleStackChange('backend', 'framework', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -483,8 +491,8 @@ Please update the schema and regenerate the code accordingly.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Type</label>
-                      <Select
-                        value={pendingStack.database.type}
+                      <Select 
+                        value={pendingStack.database.type} 
                         onValueChange={(v) => handleStackChange('database', 'type', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -499,8 +507,8 @@ Please update the schema and regenerate the code accordingly.`;
                     </div>
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">ORM</label>
-                      <Select
-                        value={pendingStack.database.orm}
+                      <Select 
+                        value={pendingStack.database.orm} 
                         onValueChange={(v) => handleStackChange('database', 'orm', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -523,8 +531,8 @@ Please update the schema and regenerate the code accordingly.`;
                   <div className="space-y-2">
                     <div className="space-y-1">
                       <label className="text-[10px] uppercase text-muted-foreground font-bold">Provider</label>
-                      <Select
-                        value={pendingStack.infrastructure.provider}
+                      <Select 
+                        value={pendingStack.infrastructure.provider} 
                         onValueChange={(v) => handleStackChange('infrastructure', 'provider', v)}
                       >
                         <SelectTrigger className="h-8 text-xs">
@@ -617,8 +625,8 @@ Please update the schema and regenerate the code accordingly.`;
                 {schema.backend.endpoints.map((endpoint, idx) => (
                   <div key={idx} className="flex items-start gap-3 p-2 rounded-md border bg-muted/30">
                     <Badge className={`
-                      ${endpoint.method === 'GET' ? 'bg-blue-500' :
-                        endpoint.method === 'POST' ? 'bg-green-500' :
+                      ${endpoint.method === 'GET' ? 'bg-blue-500' : 
+                        endpoint.method === 'POST' ? 'bg-green-500' : 
                         endpoint.method === 'DELETE' ? 'bg-red-500' : 'bg-yellow-500'}
                       text-white w-16 justify-center shrink-0
                     `}>
@@ -675,8 +683,8 @@ Please update the schema and regenerate the code accordingly.`;
             </CardHeader>
             <CardContent>
               <div className="rounded-md overflow-hidden border">
-                <SyntaxHighlighter
-                  language="json"
+                <SyntaxHighlighter 
+                  language="json" 
                   style={vscDarkPlus}
                   customStyle={{ margin: 0, padding: '1rem', fontSize: '0.8rem' }}
                 >
