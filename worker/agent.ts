@@ -59,6 +59,9 @@ export class ChatAgent extends Agent<Env, ChatState> {
       if (method === 'POST' && url.pathname === '/model') {
         return this.handleModelUpdate(await request.json());
       }
+      if (method === 'POST' && url.pathname === '/files') {
+        return this.handleSyncFiles(await request.json());
+      }
       return Response.json({
         success: false,
         error: API_RESPONSES.NOT_FOUND
@@ -199,6 +202,25 @@ export class ChatAgent extends Agent<Env, ChatState> {
     const { model } = body;
     this.setState({ ...this.state, model });
     this.chatHandler?.updateModel(model);
+    return Response.json({
+      success: true,
+      data: this.state
+    });
+  }
+  private handleSyncFiles(body: { files: Record<string, FileSystemItem> }): Response {
+    const { files } = body;
+    if (!files) {
+      return Response.json({
+        success: false,
+        error: 'Files data is required'
+      }, { status: 400 });
+    }
+    // Merge incoming files with existing state
+    // We replace the entire file tree with the client's version as the client is the source of truth during editing
+    this.setState({
+      ...this.state,
+      files: files
+    });
     return Response.json({
       success: true,
       data: this.state

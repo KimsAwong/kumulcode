@@ -1,8 +1,10 @@
 import React, { useMemo } from 'react';
-import { ChevronRight, ChevronDown, File, Folder, FolderOpen, FileJson, FileCode, FileType } from 'lucide-react';
+import { ChevronRight, ChevronDown, File, Folder, FolderOpen, FileJson, FileCode, FileType, Plus, FolderPlus, Trash2 } from 'lucide-react';
 import { useVirtualFS, type FileSystemItem } from '@/lib/virtual-fs';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 interface FileTreeNodeProps {
   item: FileSystemItem;
   level: number;
@@ -91,6 +93,9 @@ export function FileExplorer() {
   const selectedFileId = useVirtualFS(s => s.selectedFileId);
   const selectFile = useVirtualFS(s => s.selectFile);
   const toggleFolder = useVirtualFS(s => s.toggleFolder);
+  const createFile = useVirtualFS(s => s.createFile);
+  const createFolder = useVirtualFS(s => s.createFolder);
+  const deleteItem = useVirtualFS(s => s.deleteItem);
   const rootItems = useMemo(() => {
     return Object.values(files)
       .filter(f => f.parentId === 'root' || f.parentId === null)
@@ -99,12 +104,75 @@ export function FileExplorer() {
         return a.type === 'folder' ? -1 : 1;
       });
   }, [files]);
+  // Determine current parent ID based on selection
+  const getCurrentParentId = () => {
+    if (!selectedFileId) return 'root';
+    const selected = files[selectedFileId];
+    if (!selected) return 'root';
+    return selected.type === 'folder' ? selected.id : (selected.parentId || 'root');
+  };
+  const handleCreateFile = () => {
+    const name = window.prompt("Enter file name (e.g., Component.tsx):");
+    if (name) {
+      const parentId = getCurrentParentId();
+      createFile(name, parentId, '');
+    }
+  };
+  const handleCreateFolder = () => {
+    const name = window.prompt("Enter folder name:");
+    if (name) {
+      const parentId = getCurrentParentId();
+      createFolder(name, parentId);
+    }
+  };
+  const handleDelete = () => {
+    if (selectedFileId && files[selectedFileId]) {
+      if (window.confirm(`Are you sure you want to delete ${files[selectedFileId].name}?`)) {
+        deleteItem(selectedFileId);
+        selectFile(null);
+      }
+    }
+  };
   return (
     <div className="h-full flex flex-col bg-sidebar border-r border-sidebar-border">
-      <div className="p-3 border-b border-sidebar-border bg-sidebar/50 backdrop-blur">
+      <div className="p-3 border-b border-sidebar-border bg-sidebar/50 backdrop-blur flex items-center justify-between">
         <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
           <Folder className="w-3 h-3" /> Explorer
         </h3>
+        <div className="flex items-center gap-0.5">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleCreateFile}>
+                  <Plus className="w-3.5 h-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>New File</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={handleCreateFolder}>
+                  <FolderPlus className="w-3.5 h-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>New Folder</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 hover:text-red-500 hover:bg-red-500/10"
+                  onClick={handleDelete}
+                  disabled={!selectedFileId}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Delete</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
       </div>
       <ScrollArea className="flex-1">
         <div className="py-2">

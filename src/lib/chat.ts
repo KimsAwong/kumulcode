@@ -1,4 +1,4 @@
-import type { Message, ChatState, ToolCall, WeatherResult, MCPResult, ErrorResult, SessionInfo } from '../../worker/types';
+import type { Message, ChatState, ToolCall, WeatherResult, MCPResult, ErrorResult, SessionInfo, FileSystemItem } from '../../worker/types';
 export interface ChatResponse {
   success: boolean;
   data?: ChatState;
@@ -81,6 +81,22 @@ class ChatService {
     } catch (error) {
       console.error('Failed to clear messages:', error);
       return { success: false, error: 'Failed to clear messages' };
+    }
+  }
+  async syncFiles(files: Record<string, FileSystemItem>): Promise<ChatResponse> {
+    try {
+      const response = await fetch(`${this.baseUrl}/files`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files })
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Failed to sync files:', error);
+      return { success: false, error: 'Failed to sync files' };
     }
   }
   getSessionId(): string {
@@ -187,7 +203,7 @@ export const generateSessionTitle = (firstUserMessage?: string): string => {
 };
 export const renderToolCall = (toolCall: ToolCall): string => {
   const result = toolCall.result as WeatherResult | MCPResult | ErrorResult | { content: string } | undefined;
-  if (!result) return `⚠�� ${toolCall.name}: No result`;
+  if (!result) return `⚠️ ${toolCall.name}: No result`;
   if ('error' in result) return `❌ ${toolCall.name}: ${result.error}`;
   if (toolCall.name === 'manage_file') {
     const args = toolCall.arguments as { action: string, path: string };

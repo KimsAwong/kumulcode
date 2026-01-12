@@ -1,27 +1,29 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Loader2 } from 'lucide-react';
+import { Code2, Eye, Play, RefreshCw, Smartphone, Monitor, Terminal, Loader2, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { FileExplorer } from './FileExplorer';
-import { CodeBlock } from '@/components/ui/code-block';
+import { CodeEditor } from './CodeEditor';
 import { useVirtualFS } from '@/lib/virtual-fs';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
-import { 
-  SandpackProvider, 
-  SandpackLayout, 
-  SandpackPreview, 
+import {
+  SandpackProvider,
+  SandpackLayout,
+  SandpackPreview,
   useSandpack,
-  SandpackConsole
 } from '@codesandbox/sandpack-react';
 import { buildFilePaths, getDependencies } from '@/lib/file-utils';
 import { useTheme } from '@/hooks/use-theme';
+import { chatService } from '@/lib/chat';
+import { useDebounce } from 'react-use';
+import { toast } from 'sonner';
 // Custom refresh button component that uses Sandpack context
 const RefreshButton = () => {
   const { sandpack } = useSandpack();
   return (
-    <Button 
-      variant="ghost" 
-      size="icon" 
+    <Button
+      variant="ghost"
+      size="icon"
       className="h-7 w-7"
       onClick={() => sandpack.runSandpack()}
       title="Refresh Preview"
@@ -33,9 +35,11 @@ const RefreshButton = () => {
 export function PreviewPanel() {
   const files = useVirtualFS(s => s.files);
   const selectedFileId = useVirtualFS(s => s.selectedFileId);
+  const updateFileContent = useVirtualFS(s => s.updateFileContent);
   const selectedFile = selectedFileId ? files[selectedFileId] : null;
   const { isDark } = useTheme();
   const [key, setKey] = useState(0); // Force remount on hard refresh
+  const [isSyncing, setIsSyncing] = useState(false);
   // Transform VFS to Sandpack format
   const sandpackFiles = useMemo(() => buildFilePaths(files), [files]);
   const dependencies = useMemo(() => getDependencies(files), [files]);
@@ -50,6 +54,29 @@ export function PreviewPanel() {
     ...dependencies
   }), [dependencies]);
   const hasFiles = Object.keys(sandpackFiles).length > 0;
+  // Handle manual code edits
+  const handleFileChange = (value: string | undefined) => {
+    if (selectedFileId && value !== undefined) {
+      updateFileContent(selectedFileId, value);
+    }
+  };
+  // Debounced sync to backend
+  useDebounce(
+    async () => {
+      if (Object.keys(files).length === 0) return;
+      setIsSyncing(true);
+      try {
+        await chatService.syncFiles(files);
+      } catch (error) {
+        console.error('Failed to sync files:', error);
+        toast.error('Failed to save changes');
+      } finally {
+        setIsSyncing(false);
+      }
+    },
+    2000, // 2 seconds debounce
+    [files]
+  );
   return (
     <div className="h-full flex flex-col bg-background">
       <Tabs defaultValue="preview" className="flex-1 flex flex-col h-full">
@@ -65,6 +92,12 @@ export function PreviewPanel() {
             </TabsTrigger>
           </TabsList>
           <div className="flex items-center gap-2">
+            {isSyncing && (
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mr-2 animate-pulse">
+                <Save className="w-3 h-3" />
+                Saving...
+              </div>
+            )}
             <div className="flex items-center bg-background border rounded-md p-0.5">
               <Button variant="ghost" size="icon" className="h-6 w-6 rounded-sm">
                 <Monitor className="w-3.5 h-3.5" />
@@ -74,10 +107,10 @@ export function PreviewPanel() {
               </Button>
             </div>
             <div className="h-4 w-px bg-border mx-1" />
-            {/* We can't put RefreshButton here directly because it needs SandpackProvider context. 
+            {/* We can't put RefreshButton here directly because it needs SandpackProvider context.
                 It will be rendered inside the provider below. */}
-            <Button 
-              size="sm" 
+            <Button
+              size="sm"
               className="h-7 text-xs gap-1.5 bg-green-600 hover:bg-green-700 text-white border-0"
               onClick={() => setKey(k => k + 1)}
             >
@@ -107,7 +140,7 @@ export function PreviewPanel() {
               className="h-full w-full"
             >
               <SandpackLayout className="h-full w-full !rounded-none !border-0">
-                <SandpackPreview 
+                <SandpackPreview
                   showNavigator={true}
                   showOpenInCodeSandbox={false}
                   showRefreshButton={true}
@@ -124,7 +157,7 @@ export function PreviewPanel() {
                 <div>
                   <h3 className="font-medium text-foreground text-lg">Ready to Build</h3>
                   <p className="text-sm max-w-sm mx-auto mt-2 text-muted-foreground">
-                    Describe your app in the chat to start generating code. 
+                    Describe your app in the chat to start generating code.
                     The live preview will appear here automatically.
                   </p>
                 </div>
@@ -146,11 +179,11 @@ export function PreviewPanel() {
                       <Code2 className="w-4 h-4 text-blue-400" />
                       <span className="text-gray-200 font-medium">{selectedFile.name}</span>
                     </div>
-                    <div className="flex-1 overflow-auto custom-scrollbar">
-                      <CodeBlock
+                    <div className="flex-1 overflow-hidden">
+                      <CodeEditor
                         code={selectedFile.content || ''}
                         language={selectedFile.name.endsWith('.css') ? 'css' : selectedFile.name.endsWith('.json') ? 'json' : 'typescript'}
-                        className="min-h-full rounded-none bg-[#1e1e1e] !p-0 !m-0"
+                        onChange={handleFileChange}
                       />
                     </div>
                   </div>
