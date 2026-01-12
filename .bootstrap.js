@@ -77,26 +77,7 @@ function updateWranglerJsonc() {
 }
 
 function runSetupCommands() {
-    const commands = [
-    "bun add react-syntax-highlighter@^15.5.0",
-    "bun add @monaco-editor/react@^4.6.0",
-    "bun add canvas-confetti@^1.9.0",
-    "bun add react-syntax-highlighter @types/react-syntax-highlighter @codesandbox/sandpack-react",
-    "bun add uuid",
-    "bun add @codesandbox/sandpack-react react-syntax-highlighter @types/react-syntax-highlighter",
-    "bun add framer-motion",
-    "bun add react-use",
-    "bun add jszip file-saver @types/file-saver",
-    "bun add zod",
-    "bun add canvas-confetti",
-    "bun add @monaco-editor/react",
-    "bun add @radix-ui/react-dialog",
-    "bun add cmdk",
-    "bun add recharts",
-    "bun add lucide-react",
-    "bun install react-syntax-highlighter @types/react-syntax-highlighter @codesandbox/sandpack-react",
-    "bun install @codesandbox/sandpack-react"
-];
+    const commands = [];
     
     if (commands.length === 0) {
         console.log('⊘ No setup commands to run');
