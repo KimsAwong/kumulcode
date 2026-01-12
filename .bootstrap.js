@@ -84,7 +84,8 @@ function runSetupCommands() {
     "bun add react-syntax-highlighter @types/react-syntax-highlighter",
     "bun add uuid",
     "bun add @codesandbox/sandpack-react",
-    "bun add framer-motion"
+    "bun add framer-motion",
+    "bun add react-use"
 ];
     
     if (commands.length === 0) {
