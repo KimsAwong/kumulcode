@@ -1,21 +1,21 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
+import React, { useState, useEffect } from 'react';
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
   DialogDescription,
   DialogFooter
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import {
-  Loader2,
-  CheckCircle2,
-  Globe,
-  Download,
-  Rocket,
-  Terminal,
+import { 
+  Loader2, 
+  CheckCircle2, 
+  Globe, 
+  Download, 
+  Rocket, 
+  Terminal, 
   ExternalLink,
   Copy
 } from 'lucide-react';
@@ -41,11 +41,11 @@ const DEPLOY_STEPS: DeployStep[] = [
   { id: 'upload', label: 'Uploading to Edge Network...', duration: 2000 },
   { id: 'propagate', label: 'Propagating DNS...', duration: 1500 },
 ];
-export function DeploymentDialog({
-  open,
-  onOpenChange,
-  projectTitle,
-  onDownload
+export function DeploymentDialog({ 
+  open, 
+  onOpenChange, 
+  projectTitle, 
+  onDownload 
 }: DeploymentDialogProps) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isDeploying, setIsDeploying] = useState(false);
@@ -53,7 +53,21 @@ export function DeploymentDialog({
   const [progress, setProgress] = useState(0);
   // Generate a mock URL based on the project title
   const mockUrl = `https://${projectTitle.toLowerCase().replace(/[^a-z0-9]/g, '-')}.aether.app`;
-  const startDeployment = useCallback(async () => {
+  useEffect(() => {
+    if (open && !isDeploying && !isCompleted) {
+      startDeployment();
+    }
+    if (!open) {
+      // Reset state when closed
+      setTimeout(() => {
+        setCurrentStepIndex(0);
+        setIsDeploying(false);
+        setIsCompleted(false);
+        setProgress(0);
+      }, 300);
+    }
+  }, [open]);
+  const startDeployment = async () => {
     setIsDeploying(true);
     setCurrentStepIndex(0);
     setProgress(0);
@@ -80,22 +94,7 @@ export function DeploymentDialog({
       origin: { y: 0.6 },
       colors: ['#3b82f6', '#10b981', '#f59e0b']
     });
-  }, []);
-  useEffect(() => {
-    if (open && !isDeploying && !isCompleted) {
-      startDeployment();
-    }
-    if (!open) {
-      // Reset state when closed
-      const timer = setTimeout(() => {
-        setCurrentStepIndex(0);
-        setIsDeploying(false);
-        setIsCompleted(false);
-        setProgress(0);
-      }, 300);
-      return () => clearTimeout(timer);
-    }
-  }, [open, isDeploying, isCompleted, startDeployment]);
+  };
   const handleCopyUrl = () => {
     navigator.clipboard.writeText(mockUrl);
     toast.success('URL copied to clipboard');
@@ -118,8 +117,8 @@ export function DeploymentDialog({
             )}
           </DialogTitle>
           <DialogDescription>
-            {isCompleted
-              ? "Your application is now live on the Edge Network."
+            {isCompleted 
+              ? "Your application is now live on the Edge Network." 
               : "Please wait while we build and deploy your application."}
           </DialogDescription>
         </DialogHeader>
@@ -173,24 +172,24 @@ export function DeploymentDialog({
               >
                 <div className="flex items-center gap-2 p-3 bg-green-500/10 border border-green-500/20 rounded-lg text-green-600 dark:text-green-400">
                   <Globe className="w-4 h-4 shrink-0" />
-                  <a
-                    href="#"
-                    onClick={(e) => e.preventDefault()}
+                  <a 
+                    href="#" 
+                    onClick={(e) => e.preventDefault()} 
                     className="text-sm font-medium hover:underline truncate flex-1"
                   >
                     {mockUrl}
                   </a>
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className="h-6 w-6 hover:bg-green-500/20 hover:text-green-700 dark:hover:text-green-300"
                     onClick={handleCopyUrl}
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
                     className="h-6 w-6 hover:bg-green-500/20 hover:text-green-700 dark:hover:text-green-300"
                     onClick={() => window.open(mockUrl, '_blank')}
                   >
