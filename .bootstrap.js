@@ -83,7 +83,8 @@ function runSetupCommands() {
     "bun add canvas-confetti@^1.9.0",
     "bun add react-syntax-highlighter @types/react-syntax-highlighter",
     "bun add uuid",
-    "bun add @codesandbox/sandpack-react"
+    "bun add @codesandbox/sandpack-react",
+    "bun add framer-motion"
 ];
     
     if (commands.length === 0) {
