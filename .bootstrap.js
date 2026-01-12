@@ -83,7 +83,7 @@ function runSetupCommands() {
     "bun add canvas-confetti@^1.9.0",
     "bun add react-syntax-highlighter @types/react-syntax-highlighter",
     "bun add uuid",
-    "bun add @codesandbox/sandpack-react",
+    "bun add @codesandbox/sandpack-react react-syntax-highlighter @monaco-editor/react",
     "bun add framer-motion",
     "bun add react-use",
     "bun add jszip file-saver @types/file-saver",
