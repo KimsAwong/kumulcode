@@ -85,7 +85,8 @@ function runSetupCommands() {
     "bun add uuid",
     "bun add @codesandbox/sandpack-react",
     "bun add framer-motion",
-    "bun add react-use"
+    "bun add react-use",
+    "bun add jszip file-saver @types/file-saver"
 ];
     
     if (commands.length === 0) {
