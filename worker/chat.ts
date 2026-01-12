@@ -2,6 +2,7 @@ import OpenAI from 'openai';
 import type { Message, ToolCall, FileSystemItem } from './types';
 import { getToolDefinitions, executeTool } from './tools';
 import type { ChatCompletionMessageParam, ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
+import type { Env } from './core-utils';
 /**
  * ChatHandler - Handles all chat-related operations
  */
@@ -22,6 +23,7 @@ export class ChatHandler {
     message: string,
     conversationHistory: Message[],
     fileSystem: Record<string, FileSystemItem>,
+    env: Env,
     onChunk?: (chunk: string) => void
   ): Promise<{
     content: string;
@@ -39,7 +41,7 @@ export class ChatHandler {
         max_completion_tokens: 16000,
         stream: true,
       });
-      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, onChunk);
+      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, onChunk);
     }
     // Non-streaming response
     const completion = await this.client.chat.completions.create({
@@ -50,13 +52,14 @@ export class ChatHandler {
       max_tokens: 16000,
       stream: false
     });
-    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem);
+    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env);
   }
   private async handleStreamResponse(
     stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>,
     message: string,
     conversationHistory: Message[],
     fileSystem: Record<string, FileSystemItem>,
+    env: Env,
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
@@ -105,7 +108,7 @@ export class ChatHandler {
       throw new Error('Stream processing failed');
     }
     if (accumulatedToolCalls.length > 0) {
-      const executedTools = await this.executeToolCalls(accumulatedToolCalls, fileSystem);
+      const executedTools = await this.executeToolCalls(accumulatedToolCalls, fileSystem, env);
       const finalResponse = await this.generateToolResponse(message, conversationHistory, accumulatedToolCalls, executedTools);
       return { content: finalResponse, toolCalls: executedTools };
     }
@@ -115,7 +118,8 @@ export class ChatHandler {
     completion: OpenAI.Chat.Completions.ChatCompletion,
     message: string,
     conversationHistory: Message[],
-    fileSystem: Record<string, FileSystemItem>
+    fileSystem: Record<string, FileSystemItem>,
+    env: Env
   ) {
     const responseMessage = completion.choices[0]?.message;
     if (!responseMessage) {
@@ -126,7 +130,7 @@ export class ChatHandler {
         content: responseMessage.content || 'I apologize, but I encountered an issue.'
       };
     }
-    const toolCalls = await this.executeToolCalls(responseMessage.tool_calls, fileSystem);
+    const toolCalls = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env);
     const finalResponse = await this.generateToolResponse(
       message,
       conversationHistory,
@@ -140,7 +144,8 @@ export class ChatHandler {
    */
   private async executeToolCalls(
     openAiToolCalls: ChatCompletionMessageToolCall[],
-    fileSystem: Record<string, FileSystemItem>
+    fileSystem: Record<string, FileSystemItem>,
+    env: Env
   ): Promise<ToolCall[]> {
     return Promise.all(
       openAiToolCalls.map(async (tc) => {
@@ -150,8 +155,8 @@ export class ChatHandler {
             throw new Error(`Unsupported tool type: ${tc.type}`);
           }
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
-          // Pass the file system context to the tool execution
-          const result = await executeTool(tc.function.name, args, { files: fileSystem });
+          // Pass the file system context and env to the tool execution
+          const result = await executeTool(tc.function.name, args, { files: fileSystem, env });
           return {
             id: tc.id,
             name: tc.function.name,

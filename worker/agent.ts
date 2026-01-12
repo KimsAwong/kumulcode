@@ -116,6 +116,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
               message,
               this.state.messages,
               workingFiles,
+              this.env, // Pass this.env
               (chunk: string) => {
                 try {
                   this.setState({
@@ -166,7 +167,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
       const response = await this.chatHandler.processMessage(
         message,
         this.state.messages,
-        workingFiles
+        workingFiles,
+        this.env // Pass this.env
       );
       const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
       this.setState({

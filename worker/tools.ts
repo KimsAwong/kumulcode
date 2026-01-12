@@ -1,5 +1,6 @@
 import type { WeatherResult, ErrorResult, FileSystemItem } from './types';
 import { mcpManager } from './mcp-client';
+import type { Env } from './core-utils';
 export type ToolResult = WeatherResult | { content: string } | ErrorResult;
 interface SerpApiResponse {
   knowledge_graph?: { title?: string; description?: string; source?: { link?: string } };
@@ -45,18 +46,18 @@ const customTools = [
       parameters: {
         type: 'object',
         properties: {
-          action: { 
-            type: 'string', 
+          action: {
+            type: 'string',
             enum: ['write', 'read', 'delete', 'list'],
-            description: 'The action to perform. "write" creates or updates a file. "list" shows the file tree.' 
+            description: 'The action to perform. "write" creates or updates a file. "list" shows the file tree.'
           },
-          path: { 
-            type: 'string', 
-            description: 'The file path (e.g., "src/components/Button.tsx"). Required for write, read, delete.' 
+          path: {
+            type: 'string',
+            description: 'The file path (e.g., "src/components/Button.tsx"). Required for write, read, delete.'
           },
-          content: { 
-            type: 'string', 
-            description: 'The content of the file. Required for "write" action.' 
+          content: {
+            type: 'string',
+            description: 'The content of the file. Required for "write" action.'
           }
         },
         required: ['action']
@@ -96,7 +97,7 @@ function generateId(): string {
 function ensureDirectoryExists(files: Record<string, FileSystemItem>, path: string): string {
   const parts = getPathParts(path);
   // Remove filename
-  parts.pop(); 
+  parts.pop();
   let currentParentId: string | null = 'root';
   // Ensure root exists
   if (!files['root']) {
@@ -174,11 +175,10 @@ const formatSearchResults = (data: SerpApiResponse, query: string, numResults: n
       }
     });
   }
-  return results.length ? `🔍 Search results for "${query}":\n\n${results.join('\n\n')}`
+  return results.length ? `�� Search results for "${query}":\n\n${results.join('\n\n')}`
     : `No results found for "${query}".`;
 };
-async function performWebSearch(query: string, numResults = 5): Promise<string> {
-  const apiKey = process.env.SERPAPI_KEY;
+async function performWebSearch(query: string, apiKey: string, numResults = 5): Promise<string> {
   if (!apiKey) {
     return `🔍 Web search requires SerpAPI key.`;
   }
@@ -220,9 +220,9 @@ async function fetchWebContent(url: string): Promise<string> {
 }
 // --- Main Execution ---
 export async function executeTool(
-  name: string, 
-  args: Record<string, unknown>, 
-  context?: { files: Record<string, FileSystemItem> }
+  name: string,
+  args: Record<string, unknown>,
+  context?: { files: Record<string, FileSystemItem>, env?: Env }
 ): Promise<ToolResult> {
   try {
     switch (name) {
@@ -240,7 +240,8 @@ export async function executeTool(
           return { content };
         }
         if (typeof query === 'string') {
-          const content = await performWebSearch(query, num_results as number);
+          const apiKey = context?.env?.SERPAPI_KEY || '';
+          const content = await performWebSearch(query, apiKey, num_results as number);
           return { content };
         }
         return { error: 'Either query or url parameter is required' };
