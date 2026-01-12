@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText, Keyboard, Rocket, HelpCircle, Sparkles } from 'lucide-react';
+import { ArrowLeft, Download, Pencil, Check, Loader2, Save, RotateCcw, Info, ScrollText, Keyboard, Rocket, HelpCircle, Sparkles, Github } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -10,6 +10,7 @@ import { useVirtualFS } from '@/lib/virtual-fs';
 import { toast } from 'sonner';
 import { ProjectInfoDialog } from './ProjectInfoDialog';
 import { ProjectRulesSheet } from './ProjectRulesSheet';
+import { GitHubDialog } from './GitHubDialog';
 import { usePresence } from '@/lib/presence';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -21,7 +22,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { AppSchema } from '../../../worker/types';
+import type { AppSchema, GitHubState } from '../../../worker/types';
 interface WorkspaceHeaderProps {
   title: string;
   onRename: (newTitle: string) => Promise<void>;
@@ -32,6 +33,7 @@ interface WorkspaceHeaderProps {
   onDeploy?: () => void;
   appSchema?: AppSchema;
   onOpenGuide?: () => void;
+  githubState?: GitHubState;
 }
 export function WorkspaceHeader({
   title,
@@ -42,7 +44,8 @@ export function WorkspaceHeader({
   onUpdateSettings,
   onDeploy,
   appSchema,
-  onOpenGuide
+  onOpenGuide,
+  githubState
 }: WorkspaceHeaderProps) {
   const { projectId } = useParams();
   const [isEditing, setIsEditing] = useState(false);
@@ -51,6 +54,7 @@ export function WorkspaceHeader({
   const [isUndoing, setIsUndoing] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
+  const [isGitHubOpen, setIsGitHubOpen] = useState(false);
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
@@ -115,8 +119,8 @@ export function WorkspaceHeader({
   return (
     <header className="h-14 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 flex items-center justify-between px-4 z-50">
       <div className="flex items-center gap-4 min-w-0">
-        <Link 
-          to="/" 
+        <Link
+          to="/"
           className="flex items-center justify-center w-8 h-8 rounded-md hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
           title="Back to Dashboard"
         >
@@ -135,9 +139,9 @@ export function WorkspaceHeader({
                 onBlur={() => handleRenameSubmit()}
                 disabled={isRenaming}
               />
-              <Button 
-                size="icon" 
-                variant="ghost" 
+              <Button
+                size="icon"
+                variant="ghost"
                 className="h-8 w-8"
                 onClick={() => handleRenameSubmit()}
                 disabled={isRenaming}
@@ -146,7 +150,7 @@ export function WorkspaceHeader({
               </Button>
             </div>
           ) : (
-            <div 
+            <div
               className="group flex items-center gap-2 cursor-pointer hover:bg-accent/50 px-2 py-1 rounded-md transition-colors min-w-0"
               onClick={() => setIsEditing(true)}
             >
@@ -191,6 +195,22 @@ export function WorkspaceHeader({
             </TooltipProvider>
           </div>
         )}
+        {/* GitHub Button */}
+        <Button
+          variant="ghost"
+          size="sm"
+          className={cn(
+            "h-8 gap-2 text-muted-foreground hover:text-foreground",
+            githubState?.repoUrl && "text-foreground"
+          )}
+          onClick={() => setIsGitHubOpen(true)}
+          title="GitHub Integration"
+        >
+          <Github className="w-3.5 h-3.5" />
+          {githubState?.repoUrl && (
+            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-green-500 rounded-full" />
+          )}
+        </Button>
         {/* Consolidated Help Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -235,8 +255,8 @@ export function WorkspaceHeader({
         </Button>
         <div className="h-4 w-px bg-border mx-1" />
         {onDeploy && (
-          <Button 
-            size="sm" 
+          <Button
+            size="sm"
             className="h-8 gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white border-0 shadow-lg shadow-indigo-500/20"
             onClick={onDeploy}
           >
@@ -244,9 +264,9 @@ export function WorkspaceHeader({
             <span className="text-xs font-medium">Deploy</span>
           </Button>
         )}
-        <Button 
-          variant="outline" 
-          size="sm" 
+        <Button
+          variant="outline"
+          size="sm"
           className="h-8 gap-2 hidden sm:flex"
           onClick={onDownload}
         >
@@ -264,8 +284,8 @@ export function WorkspaceHeader({
         </Button>
         <ThemeToggle className="relative top-0 right-0" />
       </div>
-      <ProjectInfoDialog 
-        open={isInfoOpen} 
+      <ProjectInfoDialog
+        open={isInfoOpen}
         onOpenChange={setIsInfoOpen}
         title={title}
         files={files}
@@ -277,6 +297,10 @@ export function WorkspaceHeader({
         onOpenChange={setIsRulesOpen}
         currentInstructions={customInstructions}
         onSave={handleSaveRules}
+      />
+      <GitHubDialog 
+        open={isGitHubOpen} 
+        onOpenChange={setIsGitHubOpen} 
       />
     </header>
   );

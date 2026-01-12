@@ -206,6 +206,19 @@ export interface KnowledgeBase {
 export interface UserSettings {
   gitHubToken?: string;
 }
+// --- GitHub Integration Types ---
+export interface GitHubState {
+  repoUrl?: string;
+  owner?: string;
+  repo?: string;
+  branch?: string;
+  lastCommitSha?: string;
+  isPrivate?: boolean;
+}
+export interface GitHubFile {
+  path: string;
+  content: string;
+}
 export interface ChatState {
   messages: Message[];
   sessionId: string;
@@ -221,6 +234,7 @@ export interface ChatState {
   pinnedFileIds: string[]; // List of file IDs that are pinned to context
   knowledgeBase: KnowledgeBase; // New Knowledge Base field
   userSettings: UserSettings; // User-specific settings (e.g. tokens)
+  github?: GitHubState; // GitHub integration state
 }
 export interface SessionInfo {
   id: string;

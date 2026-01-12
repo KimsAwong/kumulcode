@@ -68,7 +68,7 @@ function ClarificationCard({ args, onAnswer }: ClarificationCardProps) {
           </div>
         )}
         <div className="flex gap-2">
-          <Textarea 
+          <Textarea
             placeholder={args.options ? "Or type your own answer..." : "Type your answer here..."}
             value={customAnswer}
             onChange={(e) => setCustomAnswer(e.target.value)}
@@ -77,8 +77,8 @@ function ClarificationCard({ args, onAnswer }: ClarificationCardProps) {
         </div>
       </CardContent>
       <CardFooter className="pt-0 justify-end">
-        <Button 
-          size="sm" 
+        <Button
+          size="sm"
           onClick={handleSubmit}
           disabled={!customAnswer.trim() && selectedOptions.length === 0}
           className="bg-blue-600 hover:bg-blue-700 text-white"
@@ -106,6 +106,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
   const setSchema = useVirtualFS(s => s.setSchema);
   const setSnapshots = useVirtualFS(s => s.setSnapshots);
   const setKnowledgeBase = useVirtualFS(s => s.setKnowledgeBase);
+  const setGitHub = useVirtualFS(s => s.setGitHub);
   // Check for error logs efficiently
   const hasErrors = useLogStore(s => s.logs.some(l => l.method === 'error'));
   const logs = useLogStore(s => s.logs);
@@ -158,6 +159,9 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
         if (response.data.knowledgeBase) {
           setKnowledgeBase(response.data.knowledgeBase);
         }
+        if (response.data.github) {
+          setGitHub(response.data.github);
+        }
       }
     } catch (error) {
       console.error('Failed to send message:', error);
@@ -165,7 +169,7 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
       setIsTyping(false);
       setStreamingContent('');
     }
-  }, [input, isTyping, attachDebug, hasErrors, setFiles, setSchema, setSnapshots, setKnowledgeBase]);
+  }, [input, isTyping, attachDebug, hasErrors, setFiles, setSchema, setSnapshots, setKnowledgeBase, setGitHub]);
   // Update the ref whenever handleSubmit changes
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;
@@ -214,10 +218,13 @@ export function ChatPanel({ projectId }: ChatPanelProps) {
         if (response.data.knowledgeBase) {
           setKnowledgeBase(response.data.knowledgeBase);
         }
+        if (response.data.github) {
+          setGitHub(response.data.github);
+        }
       }
     };
     loadMessages();
-  }, [setFiles, setSchema, setSnapshots, setKnowledgeBase, projectId]);
+  }, [setFiles, setSchema, setSnapshots, setKnowledgeBase, setGitHub, projectId]);
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();

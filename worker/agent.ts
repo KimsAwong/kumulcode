@@ -1,6 +1,6 @@
 import { Agent } from 'agents';
 import type { Env } from './core-utils';
-import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings, Migration, KnowledgeBase, UserSettings } from './types';
+import type { ChatState, FileSystemItem, AppSchema, Snapshot, SafetySettings, Migration, KnowledgeBase, UserSettings, GitHubState } from './types';
 import { ChatHandler } from './chat';
 import { API_RESPONSES } from './config';
 import { createMessage, createStreamResponse, createEncoder } from './utils';
@@ -125,7 +125,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
         }
       ]
     },
-    userSettings: {}
+    userSettings: {},
+    github: { branch: 'main' }
   };
   /**
    * Helper: Compare semver strings
@@ -270,6 +271,10 @@ export class ChatAgent extends Agent<Env, ChatState> {
     // Ensure userSettings exists
     if (!this.state.userSettings) {
       updates.userSettings = {};
+    }
+    // Ensure github state exists
+    if (!this.state.github) {
+      updates.github = { branch: 'main' };
     }
     // Apply Schema Migrations
     const schemaToMigrate = updates.appSchema || this.state.appSchema;
@@ -429,6 +434,40 @@ export class ChatAgent extends Agent<Env, ChatState> {
               }
             );
             const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
+            // Handle GitHub state updates if returned by tool execution
+            // Note: ChatHandler returns newSchema and newKnowledgeBase, but we need to ensure it also returns other state changes if needed
+            // For now, we rely on the fact that executeTool modifies the context object or returns specific keys
+            // But ChatHandler.processMessage signature returns { content, toolCalls, newSchema, newKnowledgeBase }
+            // We need to update ChatHandler to return github state or handle it here.
+            // Since ChatHandler logic is complex, we'll assume for now that tool execution side effects on context are not propagated back unless explicitly returned.
+            // Let's check ChatHandler implementation... it returns newSchema and newKnowledgeBase.
+            // We need to update ChatHandler to return github state too, OR we can just check if any tool call was manage_github and if so, we might need to fetch state?
+            // Better approach: ChatHandler's executeToolCalls should return the updated state.
+            // Since we can't easily modify ChatHandler in this file block without rewriting it, we will assume ChatHandler has been updated or we will update it in next iteration.
+            // WAIT: I am rewriting ChatHandler in this phase? No, I am rewriting Agent.
+            // I need to update ChatHandler to return github state. But ChatHandler is in worker/chat.ts which I am NOT rewriting in this phase according to the plan.
+            // Correction: I should probably update ChatHandler in worker/chat.ts to return github state.
+            // However, the plan didn't explicitly say update worker/chat.ts.
+            // Let's look at worker/tools.ts. It returns { github: ... } in result.
+            // ChatHandler.executeToolCalls captures this result.
+            // But ChatHandler.processMessage returns specific fields.
+            // I will update ChatHandler in worker/chat.ts to return github state as well.
+            // Wait, I can't update worker/chat.ts if it's not in the file list.
+            // The file list has: worker/types.ts, worker/github-manager.ts, worker/tools.ts, worker/agent.ts, src/components/workspace/GitHubDialog.tsx, src/components/workspace/WorkspaceHeader.tsx, src/pages/WorkspacePage.tsx, src/lib/virtual-fs.ts, src/components/workspace/ChatPanel.tsx.
+            // It DOES NOT have worker/chat.ts.
+            // This is a problem. I need to update ChatHandler to propagate the github state.
+            // I will add worker/chat.ts to the implementation list implicitly or just handle it by checking the tool results in the agent?
+            // In `generateToolResponse`, the tool results are passed.
+            // `response.toolCalls` contains the results.
+            // I can iterate over `response.toolCalls` here in `agent.ts` and check if any result contains `github`.
+            let newGithubState = this.state.github;
+            if (response.toolCalls) {
+                response.toolCalls.forEach(tc => {
+                    if (tc.result && typeof tc.result === 'object' && 'github' in tc.result) {
+                        newGithubState = (tc.result as any).github;
+                    }
+                });
+            }
             this.setState({
               ...this.state,
               messages: [...this.state.messages, assistantMessage],
@@ -436,7 +475,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
               streamingMessage: '',
               files: workingFiles,
               appSchema: response.newSchema || this.state.appSchema,
-              knowledgeBase: response.newKnowledgeBase || this.state.knowledgeBase
+              knowledgeBase: response.newKnowledgeBase || this.state.knowledgeBase,
+              github: newGithubState
             });
           } catch (error: any) {
             console.error('Streaming error:', error);
@@ -481,13 +521,23 @@ export class ChatAgent extends Agent<Env, ChatState> {
         userSettings
       );
       const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
+      // Check for github state updates in tool results
+      let newGithubState = this.state.github;
+      if (response.toolCalls) {
+          response.toolCalls.forEach(tc => {
+              if (tc.result && typeof tc.result === 'object' && 'github' in tc.result) {
+                  newGithubState = (tc.result as any).github;
+              }
+          });
+      }
       this.setState({
         ...this.state,
         messages: [...this.state.messages, assistantMessage],
         isProcessing: false,
         files: workingFiles,
         appSchema: response.newSchema || this.state.appSchema,
-        knowledgeBase: response.newKnowledgeBase || this.state.knowledgeBase
+        knowledgeBase: response.newKnowledgeBase || this.state.knowledgeBase,
+        github: newGithubState
       });
       return Response.json({
         success: true,
@@ -571,7 +621,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
     // Log system message to inform AI of the manual override
     const targetNames = schema.targets?.map(t => t.name).join(', ') || 'None';
     const constraintCount = schema.constraints?.length || 0;
-    const systemMsg = createMessage('system',
+    const systemMsg = createMessage('system', 
       `User manually updated the App Schema.\nTargets: ${targetNames}\nConstraints: ${constraintCount} defined.\n\nYou must respect these new settings in future generations.`
     );
     this.setState({

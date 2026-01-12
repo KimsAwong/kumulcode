@@ -19,8 +19,10 @@ export function WorkspacePage() {
   const { projectId } = useParams();
   const setFiles = useVirtualFS(s => s.setFiles);
   const setSchema = useVirtualFS(s => s.setSchema);
+  const setGitHub = useVirtualFS(s => s.setGitHub);
   const files = useVirtualFS(s => s.files);
   const appSchema = useVirtualFS(s => s.appSchema);
+  const githubState = useVirtualFS(s => s.github);
   const isMobile = useIsMobile();
   const [projectTitle, setProjectTitle] = useState('Loading...');
   const [isSaving, setIsSaving] = useState(false);
@@ -50,6 +52,9 @@ export function WorkspacePage() {
             if (response.data?.customInstructions) {
               setCustomInstructions(response.data.customInstructions);
             }
+            if (response.data?.github) {
+              setGitHub(response.data.github);
+            }
           }
           // Load session info for title
           const sessionsRes = await chatService.listSessions();
@@ -64,7 +69,7 @@ export function WorkspacePage() {
       };
       initWorkspace();
     }
-  }, [projectId, setFiles, setSchema]);
+  }, [projectId, setFiles, setSchema, setGitHub]);
   // Check for first-time user guide
   useEffect(() => {
     const hasSeenGuide = localStorage.getItem('hasSeenGuide');
@@ -158,6 +163,7 @@ export function WorkspacePage() {
           onDeploy={() => setIsDeployOpen(true)}
           appSchema={appSchema}
           onOpenGuide={() => setIsGuideOpen(true)}
+          githubState={githubState}
         />
         <div className="flex-1 overflow-hidden relative z-10">
           {isMobile ? (
@@ -191,8 +197,8 @@ export function WorkspacePage() {
             </ResizablePanelGroup>
           )}
         </div>
-        <DeploymentDialog
-          open={isDeployOpen}
+        <DeploymentDialog 
+          open={isDeployOpen} 
           onOpenChange={setIsDeployOpen}
           projectTitle={projectTitle}
           onDownload={handleDownload}
