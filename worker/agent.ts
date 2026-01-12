@@ -91,7 +91,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
       stepCount: 0,
       tokenCount: 0,
       lastReset: Date.now()
-    }
+    },
+    pinnedFileIds: []
   };
   /**
    * Helper: Compare semver strings
@@ -225,6 +226,10 @@ export class ChatAgent extends Agent<Env, ChatState> {
       };
     }
     if (!this.state.usage) updates.usage = this.initialState.usage;
+    // Ensure pinnedFileIds exists
+    if (!this.state.pinnedFileIds) {
+      updates.pinnedFileIds = [];
+    }
     // Apply Schema Migrations
     const schemaToMigrate = updates.appSchema || this.state.appSchema;
     const filesToMigrate = updates.files || this.state.files;
@@ -277,6 +282,9 @@ export class ChatAgent extends Agent<Env, ChatState> {
       }
       if (method === 'PUT' && url.pathname === '/schema') {
         return this.handleUpdateSchema(await request.json());
+      }
+      if (method === 'POST' && url.pathname === '/pin') {
+        return this.handleTogglePin(await request.json());
       }
       return Response.json({
         success: false,
@@ -343,6 +351,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
       const currentSchema = this.state.appSchema;
       const customInstructions = this.state.customInstructions;
       const safetySettings = this.state.safetySettings;
+      const pinnedFileIds = this.state.pinnedFileIds || [];
       if (stream) {
         const { readable, writable } = new TransformStream();
         const writer = writable.getWriter();
@@ -358,6 +367,7 @@ export class ChatAgent extends Agent<Env, ChatState> {
               currentSchema,
               customInstructions,
               safetySettings,
+              pinnedFileIds,
               (chunk: string) => {
                 try {
                   this.setState({
@@ -416,7 +426,8 @@ export class ChatAgent extends Agent<Env, ChatState> {
         this.env,
         currentSchema,
         customInstructions,
-        safetySettings
+        safetySettings,
+        pinnedFileIds
       );
       const assistantMessage = createMessage('assistant', response.content, response.toolCalls);
       this.setState({
@@ -500,28 +511,23 @@ export class ChatAgent extends Agent<Env, ChatState> {
     if (!schema) {
       return Response.json({ success: false, error: 'Schema is required' }, { status: 400 });
     }
-
     // Update state
     this.setState({
       ...this.state,
       appSchema: schema
     });
-
     // Log system message to inform AI of the manual override
     const targetNames = schema.targets?.map(t => t.name).join(', ') || 'None';
     const constraintCount = schema.constraints?.length || 0;
-    const systemMsg = createMessage('system', 
+    const systemMsg = createMessage('system',
       `User manually updated the App Schema.\nTargets: ${targetNames}\nConstraints: ${constraintCount} defined.\n\nYou must respect these new settings in future generations.`
     );
-
     this.setState({
       ...this.state,
       messages: [...this.state.messages, systemMsg]
     });
-
     return Response.json({ success: true, data: this.state });
   }
-
   private handleUndo(): Response {
     if (this.state.snapshots.length === 0) {
       return Response.json({ success: false, error: 'No snapshots available to undo' }, { status: 400 });
@@ -548,5 +554,21 @@ export class ChatAgent extends Agent<Env, ChatState> {
       success: true,
       data: this.state
     });
+  }
+  private handleTogglePin(body: { fileId: string; isPinned: boolean }): Response {
+    const { fileId, isPinned } = body;
+    if (!fileId) {
+      return Response.json({ success: false, error: 'File ID is required' }, { status: 400 });
+    }
+    let currentPinned = this.state.pinnedFileIds || [];
+    if (isPinned) {
+      if (!currentPinned.includes(fileId)) {
+        currentPinned = [...currentPinned, fileId];
+      }
+    } else {
+      currentPinned = currentPinned.filter(id => id !== fileId);
+    }
+    this.setState({ ...this.state, pinnedFileIds: currentPinned });
+    return Response.json({ success: true, data: this.state });
   }
 }

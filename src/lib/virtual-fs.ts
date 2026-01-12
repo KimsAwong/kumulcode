@@ -15,6 +15,7 @@ interface VirtualFSStore {
   appSchema?: AppSchema;
   snapshots: Snapshot[];
   selectedFileId: string | null;
+  pinnedFileIds: string[];
   setFiles: (files: Record<string, FileSystemItem>) => void;
   setSchema: (schema: AppSchema | undefined) => void;
   setSnapshots: (snapshots: Snapshot[]) => void;
@@ -25,6 +26,8 @@ interface VirtualFSStore {
   toggleFolder: (id: string) => void;
   updateFileContent: (id: string, content: string) => void;
   deleteItem: (id: string) => void;
+  togglePin: (id: string) => void;
+  setPinnedFiles: (ids: string[]) => void;
 }
 // Initial empty state (will be hydrated from backend)
 const initialFiles: Record<string, FileSystemItem> = {
@@ -35,6 +38,7 @@ export const useVirtualFS = create<VirtualFSStore>((set) => ({
   appSchema: undefined,
   snapshots: [],
   selectedFileId: null,
+  pinnedFileIds: [],
   setFiles: (files) => set({ files }),
   setSchema: (schema) => set({ appSchema: schema }),
   setSnapshots: (snapshots) => set({ snapshots }),
@@ -94,4 +98,13 @@ export const useVirtualFS = create<VirtualFSStore>((set) => ({
     delete newFiles[id];
     return { files: newFiles };
   }),
+  togglePin: (id) => set((state) => {
+    const isPinned = state.pinnedFileIds.includes(id);
+    return {
+      pinnedFileIds: isPinned
+        ? state.pinnedFileIds.filter(pid => pid !== id)
+        : [...state.pinnedFileIds, id]
+    };
+  }),
+  setPinnedFiles: (ids) => set({ pinnedFileIds: ids }),
 }));

@@ -140,13 +140,14 @@ export class ChatHandler {
     appSchema?: AppSchema,
     customInstructions?: string,
     safetySettings?: SafetySettings,
+    pinnedFileIds: string[] = [],
     onChunk?: (chunk: string) => void
   ): Promise<{
     content: string;
     toolCalls?: ToolCall[];
     newSchema?: AppSchema;
   }> {
-    const messages = this.buildConversationMessages(message, conversationHistory, fileSystem, appSchema, customInstructions, safetySettings);
+    const messages = this.buildConversationMessages(message, conversationHistory, fileSystem, appSchema, customInstructions, safetySettings, pinnedFileIds);
     const toolDefinitions = await getToolDefinitions();
     let currentSchema = appSchema;
     if (onChunk) {
@@ -158,7 +159,7 @@ export class ChatHandler {
         max_completion_tokens: 16000,
         stream: true,
       });
-      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, onChunk);
+      return this.handleStreamResponse(stream, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds, onChunk);
     }
     const completion = await this.client.chat.completions.create({
       model: this.model,
@@ -168,7 +169,7 @@ export class ChatHandler {
       max_tokens: 16000,
       stream: false
     });
-    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings);
+    return this.handleNonStreamResponse(completion, message, conversationHistory, fileSystem, env, currentSchema, customInstructions, safetySettings, pinnedFileIds);
   }
   private async handleStreamResponse(
     stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>,
@@ -179,6 +180,7 @@ export class ChatHandler {
     appSchema: AppSchema | undefined,
     customInstructions: string | undefined,
     safetySettings: SafetySettings | undefined,
+    pinnedFileIds: string[],
     onChunk: (chunk: string) => void
   ) {
     let fullContent = '';
@@ -232,7 +234,8 @@ export class ChatHandler {
         fileSystem,
         finalSchema,
         customInstructions,
-        safetySettings
+        safetySettings,
+        pinnedFileIds
       );
       return { content: finalResponse, toolCalls: executedTools, newSchema: finalSchema };
     }
@@ -245,16 +248,17 @@ export class ChatHandler {
     fileSystem: Record<string, FileSystemItem>,
     env: Env,
     appSchema: AppSchema | undefined,
-    customInstructions?: string,
-    safetySettings?: SafetySettings
+    customInstructions: string | undefined,
+    safetySettings: SafetySettings | undefined,
+    pinnedFileIds: string[]
   ) {
     const responseMessage = completion.choices[0]?.message;
     if (!responseMessage) {
       return { content: 'I apologize, but I encountered an issue processing your request.' };
     }
     if (!responseMessage.tool_calls) {
-      return { 
-        content: responseMessage.content || 'I apologize, but I encountered an issue.' 
+      return {
+        content: responseMessage.content || 'I apologize, but I encountered an issue.'
       };
     }
     const { executedTools, newSchema } = await this.executeToolCalls(responseMessage.tool_calls, fileSystem, env, appSchema, safetySettings);
@@ -266,7 +270,8 @@ export class ChatHandler {
       fileSystem,
       newSchema || appSchema,
       customInstructions,
-      safetySettings
+      safetySettings,
+      pinnedFileIds
     );
     return { content: finalResponse, toolCalls: executedTools, newSchema: newSchema || appSchema };
   }
@@ -286,8 +291,8 @@ export class ChatHandler {
           }
           const args = tc.function.arguments ? JSON.parse(tc.function.arguments) : {};
           // Pass safety settings to tool execution
-          const result = await executeTool(tc.function.name, args, { 
-            files: fileSystem, 
+          const result = await executeTool(tc.function.name, args, {
+            files: fileSystem,
             env,
             schema: currentSchema,
             safetySettings
@@ -320,11 +325,12 @@ export class ChatHandler {
     openAiToolCalls: ChatCompletionMessageToolCall[],
     toolResults: ToolCall[],
     fileSystem: Record<string, FileSystemItem>,
-    appSchema?: AppSchema,
-    customInstructions?: string,
-    safetySettings?: SafetySettings
+    appSchema: AppSchema | undefined,
+    customInstructions: string | undefined,
+    safetySettings: SafetySettings | undefined,
+    pinnedFileIds: string[]
   ): Promise<string> {
-    const messages = this.buildConversationMessages(userMessage, history, fileSystem, appSchema, customInstructions, safetySettings);
+    const messages = this.buildConversationMessages(userMessage, history, fileSystem, appSchema, customInstructions, safetySettings, pinnedFileIds);
     messages.push({
       role: 'assistant',
       content: null,
@@ -349,18 +355,33 @@ export class ChatHandler {
     userMessage: string,
     history: Message[],
     fileSystem: Record<string, FileSystemItem>,
-    appSchema?: AppSchema,
-    customInstructions?: string,
-    safetySettings?: SafetySettings
+    appSchema: AppSchema | undefined,
+    customInstructions: string | undefined,
+    safetySettings: SafetySettings | undefined,
+    pinnedFileIds: string[]
   ): ChatCompletionMessageParam[] {
-    const schemaContext = appSchema 
+    const schemaContext = appSchema
       ? `\nCURRENT APP SCHEMA (Source of Truth):\n${JSON.stringify(appSchema, null, 2)}\n`
       : `\nNO APP SCHEMA DEFINED. You must create one using 'manage_schema' before writing code.\n`;
     const fileTreeContext = `\nPROJECT CONTEXT (Current File Structure):\n${generateFileTreeString(fileSystem)}\n`;
-    const customInstructionsContext = customInstructions 
+    const customInstructionsContext = customInstructions
       ? `\nUSER CUSTOM INSTRUCTIONS (High Priority):\n${customInstructions}\n`
       : '';
     const guardrailsContext = safetySettings?.strictMode ? GUARDRAILS_PROMPT : '';
+    // Inject pinned files content
+    let pinnedContext = '';
+    if (pinnedFileIds && pinnedFileIds.length > 0) {
+      const pinnedFilesContent = pinnedFileIds.map(id => {
+        const file = fileSystem[id];
+        if (file && file.type === 'file') {
+          return `File: ${file.name}\nContent:\n${file.content}\n`;
+        }
+        return '';
+      }).filter(Boolean).join('\n---\n');
+      if (pinnedFilesContent) {
+        pinnedContext = `\n### ACTIVE CONTEXT (User Pinned Files)\nThe user has explicitly pinned the following files for your reference. You do not need to use 'read_file' for these:\n\n${pinnedFilesContent}\n`;
+      }
+    }
     const systemMessage: ChatCompletionMessageParam = {
       role: 'system',
       content: `${PRINCIPAL_ENGINEER_PERSONA}
@@ -372,6 +393,7 @@ ${CODING_RULES}
 ${customInstructionsContext}
 ${schemaContext}
 ${fileTreeContext}
+${pinnedContext}
 `
     };
     const historyMessages: ChatCompletionMessageParam[] = history.slice(-10).map(m => {
@@ -379,9 +401,9 @@ ${fileTreeContext}
         return { role: 'user', content: m.content || '' };
       }
       if (m.role === 'assistant') {
-        const msg: ChatCompletionMessageParam = { 
-          role: 'assistant', 
-          content: m.content 
+        const msg: ChatCompletionMessageParam = {
+          role: 'assistant',
+          content: m.content
         };
         if (m.toolCalls && m.toolCalls.length > 0) {
           msg.tool_calls = m.toolCalls.map(tc => ({

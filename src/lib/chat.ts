@@ -145,7 +145,6 @@ class ChatService {
       return { success: false, error: 'Failed to update schema' };
     }
   }
-
   async updateProjectSettings(customInstructions?: string, safetySettings?: SafetySettings): Promise<ChatResponse> {
     try {
       const response = await fetch(`${this.baseUrl}/settings`, {
@@ -160,6 +159,22 @@ class ChatService {
     } catch (error) {
       console.error('Failed to update settings:', error);
       return { success: false, error: 'Failed to update settings' };
+    }
+  }
+  async togglePin(fileId: string, isPinned: boolean): Promise<ChatResponse> {
+    try {
+      const response = await fetch(`/api/sessions/${this.sessionId}/pin`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileId, isPinned })
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      return await response.json();
+    } catch (error) {
+      console.error('Failed to toggle pin:', error);
+      return { success: false, error: 'Failed to toggle pin' };
     }
   }
   getSessionId(): string {
@@ -273,7 +288,7 @@ export const renderToolCall = (toolCall: ToolCall): string => {
     if (args.action === 'write') return `📝 Created ${args.path}`;
     if (args.action === 'read') return `📖 Read ${args.path}`;
     if (args.action === 'list') return `📂 Listed files`;
-    if (args.action === 'delete') return `🗑��� Deleted ${args.path}`;
+    if (args.action === 'delete') return `🗑 Deleted ${args.path}`;
   }
   if (toolCall.name === 'get_weather') {
     const weather = result as WeatherResult;

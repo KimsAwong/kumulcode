@@ -186,6 +186,7 @@ export interface ChatState {
   customInstructions?: string;
   safetySettings: SafetySettings;
   usage: UsageStats;
+  pinnedFileIds: string[]; // List of file IDs that are pinned to context
 }
 export interface SessionInfo {
   id: string;
